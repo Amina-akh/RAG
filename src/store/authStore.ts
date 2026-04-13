@@ -11,6 +11,16 @@ import type { PlanTier } from '@/lib/types'
 
 let authSubscription: { unsubscribe: () => void } | undefined
 
+function buildLocalProfile(user: User): DbProfile {
+  const fullName = (user.user_metadata as { full_name?: string } | undefined)?.full_name ?? null
+  return {
+    id: user.id,
+    plan: 'starter',
+    full_name: fullName,
+    updated_at: new Date().toISOString(),
+  }
+}
+
 interface AuthState {
   user: User | null
   session: Session | null
@@ -24,7 +34,16 @@ interface AuthState {
     password: string,
     fullName?: string,
     newsletter?: boolean,
+  ) => Promise<{ error: string | null; needsEmailOtp: boolean }>
+  verifySignupOtp: (
+    email: string,
+    token: string,
+    fullName?: string,
+    newsletter?: boolean,
   ) => Promise<{ error: string | null }>
+  resendSignupOtp: (email: string) => Promise<{ error: string | null }>
+  requestPasswordReset: (email: string) => Promise<{ error: string | null }>
+  updatePassword: (newPassword: string) => Promise<{ error: string | null }>
   signOut: () => Promise<void>
   refreshProfile: () => Promise<void>
   setPlanLocal: (plan: PlanTier) => void
@@ -56,6 +75,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           (session.user.user_metadata as { full_name?: string } | undefined)?.full_name,
         )
         profile = await fetchProfile(session.user.id)
+        if (!profile) {
+          profile = buildLocalProfile(session.user)
+        }
       }
     }
 
@@ -80,6 +102,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
               (nextSession.user.user_metadata as { full_name?: string } | undefined)?.full_name,
             )
             nextProfile = await fetchProfile(nextSession.user.id)
+            if (!nextProfile) {
+              nextProfile = buildLocalProfile(nextSession.user)
+            }
           }
         }
         set({
@@ -106,20 +131,79 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   signUp: async (email, password, fullName, newsletter) => {
-    if (!supabase) return { error: 'Supabase не настроен' }
+    if (!supabase) return { error: 'Supabase не настроен', needsEmailOtp: false }
+    const emailRedirectTo = `${window.location.origin}/auth?tab=verify`
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
+        emailRedirectTo,
         data: {
           full_name: fullName ?? '',
           newsletter: Boolean(newsletter),
         },
       },
     })
+    if (data.user) {
+      await upsertProfile(
+        data.user.id,
+        data.user.email ?? '',
+        fullName ?? null
+      )
+    }
+    if (error) return { error: error.message, needsEmailOtp: false }
+    const needsEmailOtp = Boolean(data.user && !data.session)
+    if (data.session && data.user) {
+      await upsertProfile(data.user.id, email, fullName ?? null)
+      await get().refreshProfile()
+    }
+    return { error: null, needsEmailOtp }
+  },
+
+  verifySignupOtp: async (email, token, fullName, newsletter) => {
+    if (!supabase) return { error: 'Supabase не настроен' }
+    const clean = token.replace(/\s/g, '')
+    let { data, error } = await supabase.auth.verifyOtp({
+      email,
+      token: clean,
+      type: 'signup',
+    })
+    if (error) {
+      const alt = await supabase.auth.verifyOtp({ email, token: clean, type: 'email' })
+      error = alt.error
+      data = alt.data
+    }
     if (error) return { error: error.message }
-    if (data.user) await upsertProfile(data.user.id, email, fullName ?? null)
+    if (data.user) {
+      await supabase.auth.updateUser({
+        data: { full_name: fullName ?? '', newsletter: Boolean(newsletter) },
+      })
+      await upsertProfile(data.user.id, email, fullName ?? null)
+    }
     await get().refreshProfile()
+    return { error: null }
+  },
+
+  resendSignupOtp: async (email) => {
+    if (!supabase) return { error: 'Supabase не настроен' }
+    const emailRedirectTo = `${window.location.origin}/auth?tab=verify`
+    const { error } = await supabase.auth.resend({ type: 'signup', email, options: { emailRedirectTo } })
+    if (error) return { error: error.message }
+    return { error: null }
+  },
+
+  requestPasswordReset: async (email) => {
+    if (!supabase) return { error: 'Supabase не настроен' }
+    const redirectTo = `${window.location.origin}/auth?tab=recovery`
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo })
+    if (error) return { error: error.message }
+    return { error: null }
+  },
+
+  updatePassword: async (newPassword) => {
+    if (!supabase) return { error: 'Supabase не настроен' }
+    const { error } = await supabase.auth.updateUser({ password: newPassword })
+    if (error) return { error: error.message }
     return { error: null }
   },
 
@@ -129,10 +213,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   refreshProfile: async () => {
-    const uid = get().user?.id
-    if (!uid || !supabase) return
-    const profile = await fetchProfile(uid)
-    set({ profile })
+    const user = get().user
+    if (!user || !supabase) return
+    let profile = await fetchProfile(user.id)
+    if (!profile) {
+      await upsertProfile(
+        user.id,
+        user.email ?? '',
+        (user.user_metadata as { full_name?: string } | undefined)?.full_name,
+      )
+      profile = await fetchProfile(user.id)
+    }
+    set({ profile: profile ?? buildLocalProfile(user) })
   },
 
   setPlanLocal: (plan) =>

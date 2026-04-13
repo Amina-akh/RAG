@@ -58,8 +58,10 @@ export function BlogIndexPage() {
             <button
               type="button"
               onClick={() => setCat(null)}
-              className={`rounded-full px-4 py-2 text-xs font-medium tracking-wide transition ${
-                !cat ? 'bg-ink text-white' : 'border border-white/50 bg-white/10 text-taupe-muted'
+              className={`rounded-full px-4 py-2 text-xs font-medium tracking-wide transition hover:-translate-y-0.5 hover:translate-x-1 ${
+                !cat
+                  ? 'border border-[#dfaac3]/70 bg-gradient-to-b from-white/90 via-[#f8e7ef]/68 to-[#f3cede]/62 text-[#604255] shadow-[inset_0_1px_0_rgba(255,255,255,0.94),0_10px_24px_rgba(214,126,166,0.22)]'
+                  : 'border border-white/55 bg-white/25 text-taupe-muted hover:border-[#dfaac3]/65'
               }`}
             >
               Все
@@ -69,8 +71,10 @@ export function BlogIndexPage() {
                 key={c}
                 type="button"
                 onClick={() => setCat(c)}
-                className={`rounded-full px-4 py-2 text-xs font-medium tracking-wide transition ${
-                  cat === c ? 'bg-ink text-white' : 'border border-white/50 bg-white/10 text-taupe-muted'
+                className={`rounded-full px-4 py-2 text-xs font-medium tracking-wide transition hover:-translate-y-0.5 hover:translate-x-1 ${
+                  cat === c
+                    ? 'border border-[#dfaac3]/70 bg-gradient-to-b from-white/90 via-[#f8e7ef]/68 to-[#f3cede]/62 text-[#604255] shadow-[inset_0_1px_0_rgba(255,255,255,0.94),0_10px_24px_rgba(214,126,166,0.22)]'
+                    : 'border border-white/55 bg-white/25 text-taupe-muted hover:border-[#dfaac3]/65'
                 }`}
               >
                 {c}

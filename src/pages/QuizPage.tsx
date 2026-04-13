@@ -4,13 +4,10 @@ import { Button } from '@/components/ui/Button'
 import { GlassPanel } from '@/components/ui/GlassPanel'
 import { QUIZ_STEPS } from '@/features/quiz/quizConfig'
 import type { QuizAnswers } from '@/lib/types'
-import { useAuthStore } from '@/store/authStore'
 import { TOTAL_STEPS, useQuizStore } from '@/store/quizStore'
 
 export function QuizPage() {
   const navigate = useNavigate()
-  const user = useAuthStore((s) => s.user)
-  const authLoading = useAuthStore((s) => s.loading)
   const step = useQuizStore((s) => s.step)
   const answers = useQuizStore((s) => s.answers)
   const setAnswer = useQuizStore((s) => s.setAnswer)
@@ -28,14 +25,13 @@ export function QuizPage() {
   }
 
   const onNext = () => {
-    if (step >= TOTAL_STEPS - 1) {
+    const isLastStep = step >= TOTAL_STEPS - 1
+
+    if (isLastStep) {
       const matrix = finish()
       if (!matrix) return
-      if (!authLoading && !user) {
-        navigate('/auth?next=/results')
-        return
-      }
-      navigate('/results')
+      // Завершаем анкету и сразу показываем персональную матрицу.
+      navigate('/results', { replace: true })
       return
     }
     next()
@@ -79,12 +75,13 @@ export function QuizPage() {
                     key={opt.value}
                     type="button"
                     onClick={() => onPick(opt.value)}
-                    whileHover={{ scale: 1.01 }}
-                    whileTap={{ scale: 0.99 }}
+                    whileHover={{ scale: 1.012, y: -2, rotateX: -2, rotateY: 2 }}
+                    whileTap={{ scale: 0.988 }}
+                    style={{ transformStyle: 'preserve-3d' }}
                     className={`rounded-2xl border px-4 py-4 text-left backdrop-blur-md transition ${
                       active
-                        ? 'border-neon/50 bg-gradient-to-br from-white/15 to-white/5 shadow-[0_0_0_1px_rgba(255,61,122,0.35)]'
-                        : 'border-white/20 bg-white/8 hover:border-neon/30 hover:bg-white/12'
+                        ? 'border-[#dfaac3]/70 bg-gradient-to-b from-white/75 via-[#f8e5ee]/58 to-[#f2cadc]/56 text-[#644758] shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_12px_30px_rgba(214,126,166,0.24)]'
+                        : 'border-white/55 bg-gradient-to-b from-white/45 via-[#f9edf3]/28 to-[#f6dce8]/26 text-[#6a4c60] shadow-[inset_0_1px_0_rgba(255,255,255,0.86),0_8px_22px_rgba(214,146,174,0.14)] hover:border-[#dfaac3]/65 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_12px_28px_rgba(214,126,166,0.22)]'
                     }`}
                   >
                     <p className="font-medium text-taupe">{opt.title}</p>
@@ -98,7 +95,7 @@ export function QuizPage() {
               <Button variant="ghost" type="button" onClick={back} disabled={step === 0}>
                 Назад
               </Button>
-              <Button type="button" variant="dark" onClick={onNext} disabled={!selected}>
+              <Button type="button" variant="dark" onClick={onNext}>
                 {step >= TOTAL_STEPS - 1 ? 'Завершить' : 'Далее'}
               </Button>
             </div>

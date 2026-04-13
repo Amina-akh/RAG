@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion'
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { InnovationAura } from '@/components/hero/InnovationAura'
 import { PaywallModal } from '@/components/paywall/PaywallModal'
 import { Button } from '@/components/ui/Button'
@@ -14,6 +14,7 @@ import { buildWildberriesLinks, linkLimitForPlan } from '@/lib/wildberries'
 import { useAuthStore } from '@/store/authStore'
 import { useQuizStore } from '@/store/quizStore'
 import { useEffectivePlan, useSubscriptionStore } from '@/store/subscriptionStore'
+import { buildStyleMatrix } from '@/lib/algorithm'
 
 function isExpandedTypagePlan(plan: PlanTier): boolean {
   return (
@@ -29,7 +30,6 @@ function isExpandedTypagePlan(plan: PlanTier): boolean {
 }
 
 export function ResultsPage() {
-  const navigate = useNavigate()
   const result = useQuizStore((s) => s.result)
   const answers = useQuizStore((s) => s.answers)
   const user = useAuthStore((s) => s.user)
@@ -39,34 +39,37 @@ export function ResultsPage() {
   const guestPlan = useSubscriptionStore((s) => s.guestPlan)
   const [paywall, setPaywall] = useState(false)
   const [saved, setSaved] = useState(false)
+  const setResult = useQuizStore((s) => s.setResult)
+
+  const normalizedResult = result ?? buildStyleMatrix(answers)
 
   const plan = useEffectivePlan(profile?.plan)
   const limit = linkLimitForPlan(plan)
 
   const links = useMemo(() => {
-    if (!result) return []
-    return buildWildberriesLinks(result.colorType, result.styleType, limit)
-  }, [result, limit])
+    if (!normalizedResult) return []
+    return buildWildberriesLinks(normalizedResult.colorType, normalizedResult.styleType, limit)
+  }, [normalizedResult, limit])
 
-  const typage = result ? KIBBE_TYPIQUE_DETAIL[result.styleType] : null
+  const typage = normalizedResult ? KIBBE_TYPIQUE_DETAIL[normalizedResult.styleType] : null
   const expandedTypage = isExpandedTypagePlan(plan)
 
   useEffect(() => {
     if (!result) {
-      navigate('/quiz', { replace: true })
+      setResult(normalizedResult)
     }
-  }, [result, navigate])
+  }, [result, normalizedResult, setResult])
 
   useEffect(() => {
     const run = async () => {
-      if (!user || !result || saved) return
-      const id = await saveAnalysis(user.id, result, answers)
+      if (!user || !normalizedResult || saved) return
+      const id = await saveAnalysis(user.id, normalizedResult, answers)
       if (id) setSaved(true)
     }
     void run()
-  }, [user, result, answers, saved])
+  }, [user, normalizedResult, answers, saved])
 
-  if (!result) return null
+  if (!normalizedResult) return null
 
   const authReady = initialized && !authLoading
   if (!authReady) {
@@ -105,7 +108,7 @@ export function ResultsPage() {
     )
   }
 
-  const scores = result.kibbeScores
+  const scores = normalizedResult.kibbeScores
 
   return (
     <div className="space-y-10">
@@ -114,7 +117,7 @@ export function ResultsPage() {
           <div>
             <p className="text-xs uppercase tracking-[0.3em] text-neon">Матрица стиля</p>
             <h1 className="mt-2 font-display text-4xl text-taupe">Ваш профиль</h1>
-            <p className="mt-2 max-w-xl text-taupe-muted">{result.summary}</p>
+            <p className="mt-2 max-w-xl text-taupe-muted">{normalizedResult.summary}</p>
           </div>
           <div className="flex flex-wrap gap-3">
             <Link to="/dashboard">
@@ -131,33 +134,33 @@ export function ResultsPage() {
           <p className="mt-5 text-center text-[10px] uppercase tracking-[0.28em] text-white/50">Срез матрицы</p>
           <div className="mt-3 flex flex-wrap justify-center gap-2">
             <span className="rounded-full border border-white/25 bg-white/[0.06] px-3 py-1.5 text-xs text-taupe">
-              {result.colorType}
+              {normalizedResult.colorType}
             </span>
             <span className="rounded-full border border-white/25 bg-white/[0.06] px-3 py-1.5 text-xs text-taupe">
-              {result.styleType}
+              {normalizedResult.styleType}
             </span>
           </div>
-          {result.archetypeNarrative ? (
-            <p className="mt-4 text-center text-xs leading-relaxed text-taupe-muted">{result.archetypeNarrative}</p>
+          {normalizedResult.archetypeNarrative ? (
+            <p className="mt-4 text-center text-xs leading-relaxed text-taupe-muted">{normalizedResult.archetypeNarrative}</p>
           ) : null}
         </GlassPanel>
       </div>
 
-      {result.archetypePrimary ? (
+      {normalizedResult.archetypePrimary ? (
         <GlassPanel glow>
           <p className="text-xs uppercase tracking-[0.25em] text-neon">Архетип и самоподача</p>
           <h2 className="mt-2 font-display text-3xl text-taupe">
-            {ARCHETYPE_LABELS[result.archetypePrimary].title}
-            {result.archetypeSecondary
-              ? ` + ${ARCHETYPE_LABELS[result.archetypeSecondary].title}`
+            {ARCHETYPE_LABELS[normalizedResult.archetypePrimary].title}
+            {normalizedResult.archetypeSecondary
+              ? ` + ${ARCHETYPE_LABELS[normalizedResult.archetypeSecondary].title}`
               : ''}
           </h2>
           <p className="mt-3 max-w-3xl text-sm leading-relaxed text-taupe-muted">
-            {result.archetypeNarrative}
+            {normalizedResult.archetypeNarrative}
           </p>
           <p className="mt-4 text-[10px] uppercase tracking-[0.2em] text-white/45">Гардеробная нить</p>
           <ul className="mt-2 flex flex-wrap gap-2">
-            {ARCHETYPE_LABELS[result.archetypePrimary].wardrobe.map((w) => (
+            {ARCHETYPE_LABELS[normalizedResult.archetypePrimary].wardrobe.map((w) => (
               <li
                 key={w}
                 className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs text-taupe"
@@ -183,9 +186,9 @@ export function ResultsPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <GlassPanel glow className="border-white/25">
           <p className="text-xs uppercase tracking-[0.2em] text-white/45">Цветотип</p>
-          <p className="mt-2 font-display text-3xl text-taupe">{result.colorType}</p>
+          <p className="mt-2 font-display text-3xl text-taupe">{normalizedResult.colorType}</p>
           <div className="mt-6 flex flex-wrap gap-2">
-            {result.palette.map((hex) => (
+            {normalizedResult.palette.map((hex) => (
               <span
                 key={hex}
                 title={hex}
@@ -198,7 +201,7 @@ export function ResultsPage() {
 
         <GlassPanel className="border-white/25">
           <p className="text-xs uppercase tracking-[0.2em] text-white/45">Типаж</p>
-          <p className="mt-2 font-display text-3xl text-taupe">{result.styleType}</p>
+          <p className="mt-2 font-display text-3xl text-taupe">{normalizedResult.styleType}</p>
           <div className="mt-6 grid grid-cols-2 gap-3 text-sm">
             {(
               [
@@ -260,7 +263,7 @@ export function ResultsPage() {
         <GlassPanel>
           <h2 className="font-display text-xl text-taupe">Рекомендуем</h2>
           <ul className="mt-4 space-y-2 text-sm text-taupe-muted">
-            {result.recommendedStyles.map((x) => (
+            {normalizedResult.recommendedStyles.map((x) => (
               <li key={x} className="flex gap-2">
                 <span className="text-neon">✓</span>
                 {x}
@@ -271,7 +274,7 @@ export function ResultsPage() {
         <GlassPanel>
           <h2 className="font-display text-xl text-taupe">Осторожно</h2>
           <ul className="mt-4 space-y-2 text-sm text-taupe-muted">
-            {result.forbiddenStyles.map((x) => (
+            {normalizedResult.forbiddenStyles.map((x) => (
               <li key={x} className="flex gap-2">
                 <span className="text-white/35">—</span>
                 {x}

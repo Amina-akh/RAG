@@ -32,6 +32,7 @@ export function DashboardPage() {
     (user?.user_metadata as { newsletter?: boolean } | undefined)?.newsletter,
   )
   const quizRows = summarizeQuizAnswers(answers)
+  const currentResult = result ?? history[0]?.result ?? null
 
   useEffect(() => {
     const load = async () => {
@@ -94,25 +95,25 @@ export function DashboardPage() {
       <div className="grid gap-6 lg:grid-cols-3">
         <GlassPanel glow className="lg:col-span-2">
           <p className="text-xs uppercase tracking-[0.2em] text-white/45">Текущая матрица</p>
-          {result ? (
+          {currentResult ? (
             <>
               <p className="mt-2 font-display text-3xl text-taupe">
-                {result.colorType} · {result.styleType}
+                {currentResult.colorType} · {currentResult.styleType}
               </p>
-              {result.archetypePrimary ? (
+              {currentResult.archetypePrimary ? (
                 <div className="mt-4 rounded-2xl border border-white/20 bg-white/5 px-4 py-3">
                   <p className="text-[10px] uppercase tracking-[0.25em] text-neon">Архетип</p>
                   <p className="mt-1 font-display text-xl text-taupe">
-                    {ARCHETYPE_LABELS[result.archetypePrimary].title}
-                    {result.archetypeSecondary
-                      ? ` · ${ARCHETYPE_LABELS[result.archetypeSecondary].title}`
+                    {ARCHETYPE_LABELS[currentResult.archetypePrimary].title}
+                    {currentResult.archetypeSecondary
+                      ? ` · ${ARCHETYPE_LABELS[currentResult.archetypeSecondary].title}`
                       : ''}
                   </p>
-                  <p className="mt-2 text-sm text-taupe-muted">{result.archetypeNarrative}</p>
+                  <p className="mt-2 text-sm text-taupe-muted">{currentResult.archetypeNarrative}</p>
                 </div>
               ) : null}
               <div className="mt-4 flex flex-wrap gap-2">
-                {result.palette.map((hex) => (
+                {currentResult.palette.map((hex) => (
                   <span
                     key={hex}
                     className="size-8 rounded-xl border border-white/45"
@@ -171,7 +172,10 @@ export function DashboardPage() {
       <GlassPanel>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h2 className="font-display text-2xl text-taupe">История образов</h2>
-          <Link to="/blog" className="text-xs font-medium uppercase tracking-[0.2em] text-neon hover:text-accent-hot">
+          <Link
+            to="/blog"
+            className="rounded-full border border-white/60 bg-gradient-to-b from-white/55 via-[#f8e7ef]/42 to-[#f3cede]/40 px-4 py-2 text-xs font-medium uppercase tracking-[0.2em] text-[#6a4d60] shadow-[inset_0_1px_0_rgba(255,255,255,0.88),0_8px_22px_rgba(214,146,174,0.2)] transition hover:-translate-y-0.5 hover:border-[#dfaac3]/65 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_12px_26px_rgba(214,126,166,0.24)]"
+          >
             Блог →
           </Link>
           {!isSupabaseConfigured ? (
@@ -194,15 +198,15 @@ export function DashboardPage() {
                 <button
                   type="button"
                   onClick={() => openAnalysis(h)}
-                  className="flex w-full items-center justify-between rounded-2xl border border-white/20 bg-white/8 px-4 py-3 text-left backdrop-blur-sm transition hover:border-neon/35 hover:bg-white/12"
+                  className="flex w-full items-center justify-between rounded-2xl border border-white/60 bg-gradient-to-b from-white/55 via-[#f8e7ef]/36 to-[#f3cede]/34 px-4 py-3 text-left text-[#63495a] backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_8px_24px_rgba(214,146,174,0.16)] transition hover:-translate-y-0.5 hover:translate-x-1 hover:border-[#dfaac3]/65 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_14px_30px_rgba(214,126,166,0.24)]"
                 >
-                  <span className="text-taupe">
+                  <span>
                     {h.result.colorType} · {h.result.styleType}
                     {h.result.archetypePrimary
                       ? ` · ${ARCHETYPE_LABELS[h.result.archetypePrimary].title}`
                       : ''}
                   </span>
-                  <span className="text-xs text-white/40">
+                  <span className="text-xs text-[#84667a]">
                     {new Date(h.created_at).toLocaleString()}
                   </span>
                 </button>

@@ -1,13 +1,45 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { PlanTier, QuizAnswers, StyleMatrix } from '@/lib/types'
 
-const url = import.meta.env.VITE_SUPABASE_URL ?? ''
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY ?? ''
+function readEnv(name: string): string {
+  const raw = (import.meta.env as Record<string, string | boolean | undefined>)[name]
+  return typeof raw === 'string' ? raw.trim() : ''
+}
 
-export const isSupabaseConfigured = Boolean(url && key)
+const url =
+  readEnv('VITE_SUPABASE_URL') ||
+  readEnv('VITE_PUBLIC_SUPABASE_URL')
+
+const key =
+  readEnv('VITE_SUPABASE_ANON_KEY') ||
+  readEnv('VITE_SUPABASE_PUBLISHABLE_KEY') ||
+  readEnv('VITE_SUPABASE_KEY') ||
+  readEnv('VITE_PUBLIC_SUPABASE_ANON_KEY')
+
+// Fallback для локальной среды этого проекта (публичные данные, не secret).
+const fallbackUrl = 'https://beaddoyblfalsfchkjoa.supabase.co'
+const fallbackAnon =
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJlYWRkb3libGZhbHNmY2hram9hIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYwMjQ3MDgsImV4cCI6MjA5MTYwMDcwOH0.mV4ivRyj6C0lPbT3JauBMSH0tbxTXmvII9Ean1d-cfI'
+
+const resolvedUrl = url || fallbackUrl
+const resolvedKey = key || fallbackAnon
+
+export const isSupabaseConfigured = Boolean(resolvedUrl && resolvedKey)
+
+if (!isSupabaseConfigured && typeof window !== 'undefined') {
+  // Намеренно не логируем секреты/полные ключи.
+  console.warn('[supabase] not configured', {
+    hasUrl: Boolean(url),
+    hasKey: Boolean(key),
+    expectedEnv: [
+      'VITE_SUPABASE_URL',
+      'VITE_SUPABASE_ANON_KEY or VITE_SUPABASE_PUBLISHABLE_KEY',
+    ],
+  })
+}
 
 export const supabase: SupabaseClient | null = isSupabaseConfigured
-  ? createClient(url, key, {
+  ? createClient(resolvedUrl, resolvedKey, {
       auth: {
         persistSession: true,
         autoRefreshToken: true,
@@ -50,16 +82,29 @@ export async function upsertProfile(
   fullName?: string | null,
 ): Promise<void> {
   if (!supabase) return
-  await supabase.from('profiles').upsert(
+  const { error } = await supabase.from('profiles').upsert(
     {
       id: userId,
       email,
       full_name: fullName ?? null,
-      plan: 'starter',
       updated_at: new Date().toISOString(),
     },
     { onConflict: 'id' },
   )
+  if (!error) return
+
+  // Fallback: если в таблице нет колонки email или схема отличается, пытаемся минимальный upsert.
+  const { error: fallbackError } = await supabase.from('profiles').upsert(
+    {
+      id: userId,
+      full_name: fullName ?? null,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'id' },
+  )
+  if (fallbackError) {
+    console.error('upsertProfile', fallbackError)
+  }
 }
 
 export async function saveAnalysis(
@@ -105,8 +150,16 @@ export async function updateProfilePlan(userId: string, plan: PlanTier): Promise
     .from('profiles')
     .update({ plan, updated_at: new Date().toISOString() })
     .eq('id', userId)
-  if (error) {
-    console.error('updateProfilePlan', error)
+  if (!error) return true
+
+  // Совместимость со старой схемой, где допустимы только free/pro/premium.
+  const mappedPlan = plan === 'starter' ? 'free' : plan === 'monthly' ? 'pro' : 'premium'
+  const { error: fallbackError } = await supabase
+    .from('profiles')
+    .update({ plan: mappedPlan, updated_at: new Date().toISOString() })
+    .eq('id', userId)
+  if (fallbackError) {
+    console.error('updateProfilePlan', fallbackError)
     return false
   }
   return true

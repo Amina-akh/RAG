@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
 import { InnovationAura } from '@/components/hero/InnovationAura'
+import { LuxGlass3D } from '@/components/hero/LuxGlass3D'
 import { Button } from '@/components/ui/Button'
 import { GlassPanel } from '@/components/ui/GlassPanel'
 
@@ -32,9 +33,9 @@ export function LandingPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.2, duration: 0.7 }}
           >
-            Архетипы.
+            Perfect silhouette:
             <br />
-            Цвет. Линия. Образ.
+            12 шагов до готового образа.
           </motion.h1>
           <motion.p
             className="mt-6 max-w-xl text-lg text-taupe-muted"
@@ -81,7 +82,19 @@ export function LandingPage() {
             </div>
           </motion.div>
         </div>
-        <InnovationAura />
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.28, duration: 0.72, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <LuxGlass3D>
+            <div className="relative isolate min-h-[min(52vh,520px)] w-full">
+              <div className="relative z-[1] flex w-full items-center justify-center">
+                <InnovationAura />
+              </div>
+            </div>
+          </LuxGlass3D>
+        </motion.div>
       </section>
 
       <section id="how" className="scroll-mt-28">
@@ -149,16 +162,16 @@ export function LandingPage() {
         <div className="mt-10 grid gap-6 md:grid-cols-3">
           {[
             {
-              q: '«Наконец-то понятная логика, а не абстрактный “тип”.»',
-              a: 'Елена, продакт',
+              q: '«Использую матрицу на консультациях: клиентка сразу видит, почему ей подходят именно эти линии и цвета.»',
+              a: 'Марина К., стилист-имиджмейкер',
             },
             {
-              q: '«Ссылки на WB экономят часы шопинга.»',
-              a: 'Мария, дизайнер',
+              q: '«Сервис помог структурировать капсулу и сократил мои созвоны по подбору образов почти вдвое.»',
+              a: 'Ольга Р., fashion-дизайнер',
             },
             {
-              q: '«Ощущение премиального сервиса в цифре.»',
-              a: 'Анна, фаундер',
+              q: '«Рекомендую ученицам как рабочий инструмент: анкета и матрица дают внятный маршрут, а не хаос.»',
+              a: 'Ирина С., преподаватель школы стиля',
             },
           ].map((x, i) => (
             <motion.div key={x.a} {...fade} transition={{ ...fadeTransition, delay: i * 0.05 }}>

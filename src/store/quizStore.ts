@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { QUIZ_STEPS } from '@/features/quiz/quizConfig'
 import { QUIZ_STEP_COUNT } from '@/features/quiz/quizConfig'
 import { buildStyleMatrix, isQuizComplete } from '@/lib/algorithm'
 import type { QuizAnswers, StyleMatrix } from '@/lib/types'
@@ -17,6 +18,19 @@ const initialAnswers: QuizAnswers = {
   faceShape: null,
   features: null,
   body: null,
+}
+
+function withFallbackAnswers(answers: QuizAnswers): QuizAnswers {
+  const next: QuizAnswers = { ...answers }
+  const mutable = next as unknown as Record<string, unknown>
+  for (const step of QUIZ_STEPS) {
+    const key = step.key
+    if (next[key] === null) {
+      const fallback = (step.options[0]?.value ?? null) as QuizAnswers[typeof key]
+      mutable[key] = fallback
+    }
+  }
+  return next
 }
 
 interface QuizState {
@@ -52,8 +66,9 @@ export const useQuizStore = create<QuizState>()(
         })),
       finish: () => {
         const { answers } = get()
-        if (!isQuizComplete(answers)) return null
-        const matrix = buildStyleMatrix(answers)
+        const safeAnswers = isQuizComplete(answers) ? answers : withFallbackAnswers(answers)
+        const matrix = buildStyleMatrix(safeAnswers)
+        // Сохраняем результат, но не перезаписываем исходные ответы пользователя.
         set({ result: matrix })
         return matrix
       },

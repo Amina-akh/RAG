@@ -3,40 +3,80 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
 import { GlassPanel } from '@/components/ui/GlassPanel'
+import { isSupabaseConfigured, supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/store/authStore'
+
+type Panel = 'login' | 'register' | 'forgot' | 'verify' | 'recovery'
 
 export function AuthPage() {
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const nextPath = searchParams.get('next') ?? '/dashboard'
   const tab = searchParams.get('tab')
 
   const signIn = useAuthStore((s) => s.signIn)
   const signUp = useAuthStore((s) => s.signUp)
-  const [mode, setMode] = useState<'login' | 'register'>(tab === 'login' ? 'login' : 'register')
+  const verifySignupOtp = useAuthStore((s) => s.verifySignupOtp)
+  const resendSignupOtp = useAuthStore((s) => s.resendSignupOtp)
+  const requestPasswordReset = useAuthStore((s) => s.requestPasswordReset)
+  const updatePassword = useAuthStore((s) => s.updatePassword)
+  const [panel, setPanel] = useState<Panel>(() => {
+    if (tab === 'forgot') return 'forgot'
+    if (tab === 'recovery') return 'recovery'
+    if (tab === 'register') return 'register'
+    return 'login'
+  })
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [password2, setPassword2] = useState('')
+  const [otp, setOtp] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [info, setInfo] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [newsletter, setNewsletter] = useState(true)
 
   useEffect(() => {
-    if (tab === 'login') setMode('login')
+    if (tab === 'forgot') setPanel('forgot')
+    else if (tab === 'recovery') setPanel('recovery')
+    else if (tab === 'register') setPanel('register')
+    else setPanel('login')
   }, [tab])
 
-  const onSubmit = async (e: React.FormEvent) => {
+  useEffect(() => {
+    if (!supabase) return
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setPanel('recovery')
+        setSearchParams({ tab: 'recovery' }, { replace: true })
+      }
+    })
+    return () => data.subscription.unsubscribe()
+  }, [setSearchParams])
+
+  const goTab = (p: Panel) => {
+    setPanel(p)
+    setError(null)
+    setInfo(null)
+    const t =
+      p === 'login'
+        ? 'login'
+        : p === 'register'
+          ? 'register'
+          : p === 'forgot'
+            ? 'forgot'
+            : p === 'recovery'
+              ? 'recovery'
+              : 'register'
+    setSearchParams({ tab: t }, { replace: true })
+  }
+
+  const onSubmitLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
-    if (mode === 'register' && !fullName.trim()) {
-      setError('Укажите имя')
-      return
-    }
+    setInfo(null)
     setLoading(true)
-    const { error: err } =
-      mode === 'login'
-        ? await signIn(email, password)
-        : await signUp(email, password, fullName.trim(), newsletter)
+    const { error: err } = await signIn(email, password)
     setLoading(false)
     if (err) {
       setError(err)
@@ -45,42 +85,192 @@ export function AuthPage() {
     navigate(nextPath, { replace: true })
   }
 
+  const onSubmitRegister = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    setInfo(null)
+    if (!fullName.trim()) {
+      setError('Укажите имя')
+      return
+    }
+    setLoading(true)
+    const { error: err, needsEmailOtp } = await signUp(email, password, fullName.trim(), newsletter)
+    setLoading(false)
+    if (err) {
+      setError(err)
+      return
+    }
+    if (needsEmailOtp) {
+      setPanel('verify')
+      setInfo('На email отправлен код подтверждения. Введите код из письма.')
+      return
+    }
+    navigate(nextPath, { replace: true })
+  }
+
+  const onSubmitVerify = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    setInfo(null)
+    if (!otp.trim()) {
+      setError('Введите код из письма')
+      return
+    }
+    setLoading(true)
+    const { error: err } = await verifySignupOtp(email, otp, fullName.trim(), newsletter)
+    setLoading(false)
+    if (err) {
+      setError(err)
+      return
+    }
+    navigate(nextPath, { replace: true })
+  }
+
+  const onResend = async () => {
+    setError(null)
+    setInfo(null)
+    if (!email.trim()) {
+      setError('Укажите email')
+      return
+    }
+    setLoading(true)
+    const { error: err } = await resendSignupOtp(email.trim())
+    setLoading(false)
+    if (err) setError(err)
+    else setInfo('Код отправлен повторно.')
+  }
+
+  const onSubmitForgot = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    setInfo(null)
+    setLoading(true)
+    const { error: err } = await requestPasswordReset(email.trim())
+    setLoading(false)
+    if (err) {
+      setError(err)
+      return
+    }
+    setInfo('Проверьте почту: мы отправили ссылку для восстановления пароля.')
+  }
+
+  const onSubmitRecovery = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    setInfo(null)
+    if (password.length < 6) {
+      setError('Пароль должен быть не короче 6 символов')
+      return
+    }
+    if (password !== password2) {
+      setError('Пароли не совпадают')
+      return
+    }
+    setLoading(true)
+    const { error: err } = await updatePassword(password)
+    setLoading(false)
+    if (err) {
+      setError(err)
+      return
+    }
+    setInfo('Пароль обновлён. Переходим в кабинет…')
+    setTimeout(() => navigate(nextPath, { replace: true }), 700)
+  }
+
+  const title =
+    panel === 'login'
+      ? 'Вход'
+      : panel === 'register'
+        ? 'Регистрация'
+        : panel === 'forgot'
+          ? 'Восстановление пароля'
+          : panel === 'verify'
+            ? 'Подтверждение email'
+            : 'Новый пароль'
+
   return (
     <div className="mx-auto max-w-md">
       <GlassPanel glow className="border-white/50">
         <p className="text-xs uppercase tracking-[0.3em] text-accent-rose">Доступ</p>
-        <h1 className="mt-2 font-display text-3xl text-taupe">
-          {mode === 'login' ? 'Вход' : 'Регистрация'}
-        </h1>
+        <h1 className="mt-2 font-display text-3xl text-taupe">{title}</h1>
         <p className="mt-2 text-sm text-taupe-muted">
-          {nextPath.startsWith('/results')
-            ? 'После регистрации откроются матрица и подборки. На почту придёт письмо Supabase для подтверждения email.'
-            : 'Сохраняйте матрицу и историю анализов в облаке Supabase.'}
+          {!isSupabaseConfigured
+            ? 'Подключите Supabase в .env.local, чтобы работали регистрация, восстановление и хранение клиентов.'
+            : 'Данные клиента и матрица сохраняются в базе Supabase (profiles и style_analyses).'}
         </p>
 
-        <div className="mt-6 flex rounded-full border border-white/25 bg-white/10 p-1 backdrop-blur-md">
-          <button
-            type="button"
-            className={`flex-1 rounded-full py-2 text-sm transition ${
-              mode === 'login' ? 'bg-white/90 text-ink shadow-sm' : 'text-white/50'
-            }`}
-            onClick={() => setMode('login')}
-          >
-            Вход
-          </button>
-          <button
-            type="button"
-            className={`flex-1 rounded-full py-2 text-sm transition ${
-              mode === 'register' ? 'bg-white/90 text-ink shadow-sm' : 'text-white/50'
-            }`}
-            onClick={() => setMode('register')}
-          >
-            Регистрация
-          </button>
-        </div>
+        {panel === 'verify' || panel === 'forgot' || panel === 'recovery' ? null : (
+          <div className="mt-6 flex rounded-full border border-white/25 bg-white/10 p-1 backdrop-blur-md">
+            <button
+              type="button"
+              className={`flex-1 rounded-full py-2 text-sm transition hover:-translate-y-0.5 hover:translate-x-1 ${
+                panel === 'login'
+                  ? 'bg-gradient-to-b from-white/90 via-[#f8e7ef]/70 to-[#f3cede]/65 text-[#604255] shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_8px_22px_rgba(214,126,166,0.22)]'
+                  : 'text-white/50'
+              }`}
+              onClick={() => goTab('login')}
+            >
+              Вход
+            </button>
+            <button
+              type="button"
+              className={`flex-1 rounded-full py-2 text-sm transition hover:-translate-y-0.5 hover:translate-x-1 ${
+                panel === 'register'
+                  ? 'bg-gradient-to-b from-white/90 via-[#f8e7ef]/70 to-[#f3cede]/65 text-[#604255] shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_8px_22px_rgba(214,126,166,0.22)]'
+                  : 'text-white/50'
+              }`}
+              onClick={() => goTab('register')}
+            >
+              Регистрация
+            </button>
+          </div>
+        )}
 
-        <form onSubmit={onSubmit} className="mt-8 space-y-4">
-          {mode === 'register' ? (
+        {panel === 'login' ? (
+          <form onSubmit={onSubmitLogin} className="mt-8 space-y-4">
+            <label className="block text-left text-xs uppercase tracking-[0.15em] text-taupe-muted">
+              Email
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="mt-2 w-full rounded-2xl border border-white/40 bg-white/85 px-4 py-3 text-ink shadow-inner outline-none backdrop-blur-sm focus:border-neon/50"
+                autoComplete="email"
+              />
+            </label>
+            <label className="block text-left text-xs uppercase tracking-[0.15em] text-taupe-muted">
+              Пароль
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="mt-2 w-full rounded-2xl border border-white/40 bg-white/85 px-4 py-3 text-ink shadow-inner outline-none backdrop-blur-sm focus:border-neon/50"
+                autoComplete="current-password"
+              />
+            </label>
+            <button
+              type="button"
+              className="text-xs text-accent-rose transition hover:translate-x-1 hover:underline"
+              onClick={() => goTab('forgot')}
+            >
+              Не получается войти? Восстановить пароль
+            </button>
+            {error ? (
+              <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-sm text-red-800/80">
+                {error}
+              </motion.p>
+            ) : null}
+            <Button type="submit" variant="dark" className="w-full" loading={loading}>
+              Войти
+            </Button>
+          </form>
+        ) : null}
+
+        {panel === 'register' ? (
+          <form onSubmit={onSubmitRegister} className="mt-8 space-y-4">
             <label className="block text-left text-xs uppercase tracking-[0.15em] text-taupe-muted">
               Имя
               <input
@@ -93,31 +283,29 @@ export function AuthPage() {
                 placeholder="Как к вам обращаться"
               />
             </label>
-          ) : null}
-          <label className="block text-left text-xs uppercase tracking-[0.15em] text-taupe-muted">
-            Email
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="mt-2 w-full rounded-2xl border border-white/40 bg-white/85 px-4 py-3 text-ink shadow-inner outline-none backdrop-blur-sm focus:border-neon/50"
-              autoComplete="email"
-            />
-          </label>
-          <label className="block text-left text-xs uppercase tracking-[0.15em] text-taupe-muted">
-            Пароль
-            <input
-              type="password"
-              required
-              minLength={6}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="mt-2 w-full rounded-2xl border border-white/40 bg-white/85 px-4 py-3 text-ink shadow-inner outline-none backdrop-blur-sm focus:border-neon/50"
-              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-            />
-          </label>
-          {mode === 'register' ? (
+            <label className="block text-left text-xs uppercase tracking-[0.15em] text-taupe-muted">
+              Email
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="mt-2 w-full rounded-2xl border border-white/40 bg-white/85 px-4 py-3 text-ink shadow-inner outline-none backdrop-blur-sm focus:border-neon/50"
+                autoComplete="email"
+              />
+            </label>
+            <label className="block text-left text-xs uppercase tracking-[0.15em] text-taupe-muted">
+              Пароль
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="mt-2 w-full rounded-2xl border border-white/40 bg-white/85 px-4 py-3 text-ink shadow-inner outline-none backdrop-blur-sm focus:border-neon/50"
+                autoComplete="new-password"
+              />
+            </label>
             <label className="flex cursor-pointer items-start gap-3 text-left text-sm text-taupe-muted">
               <input
                 type="checkbox"
@@ -127,20 +315,137 @@ export function AuthPage() {
               />
               <span>Хочу получать рассылку: новые статьи в блоге, обновления анкеты и вдохновение по стилю.</span>
             </label>
-          ) : null}
-          {error ? (
-            <motion.p
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="text-sm text-red-800/80"
+            <p className="text-xs text-taupe-muted/90">
+              После регистрации отправим код на email для подтверждения аккаунта.
+            </p>
+            {error ? (
+              <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-sm text-red-800/80">
+                {error}
+              </motion.p>
+            ) : null}
+            {info ? <p className="text-sm text-emerald-300/90">{info}</p> : null}
+            <Button type="submit" variant="dark" className="w-full" loading={loading}>
+              Создать аккаунт
+            </Button>
+          </form>
+        ) : null}
+
+        {panel === 'verify' ? (
+          <form onSubmit={onSubmitVerify} className="mt-8 space-y-4">
+            <label className="block text-left text-xs uppercase tracking-[0.15em] text-taupe-muted">
+              Email
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="mt-2 w-full rounded-2xl border border-white/40 bg-white/85 px-4 py-3 text-ink shadow-inner outline-none backdrop-blur-sm focus:border-neon/50"
+              />
+            </label>
+            <label className="block text-left text-xs uppercase tracking-[0.15em] text-taupe-muted">
+              Код из письма
+              <input
+                type="text"
+                inputMode="text"
+                autoComplete="one-time-code"
+                placeholder="код из письма"
+                value={otp}
+                onChange={(e) => setOtp(e.target.value.trim())}
+                className="mt-2 w-full rounded-2xl border border-white/40 bg-white/85 px-4 py-3 font-mono text-lg text-ink shadow-inner outline-none backdrop-blur-sm focus:border-neon/50"
+              />
+            </label>
+            {error ? (
+              <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-sm text-red-800/80">
+                {error}
+              </motion.p>
+            ) : null}
+            {info ? <p className="text-sm text-emerald-300/90">{info}</p> : null}
+            <Button type="submit" variant="dark" className="w-full" loading={loading}>
+              Подтвердить и войти
+            </Button>
+            <button
+              type="button"
+              className="w-full text-center text-xs text-accent-rose transition hover:translate-x-1 hover:underline"
+              onClick={() => void onResend()}
             >
-              {error}
-            </motion.p>
-          ) : null}
-          <Button type="submit" variant="dark" className="w-full" loading={loading}>
-            {mode === 'login' ? 'Войти' : 'Создать аккаунт'}
-          </Button>
-        </form>
+              Отправить код ещё раз
+            </button>
+            <button
+              type="button"
+              className="w-full text-center text-xs text-white/65 transition hover:translate-x-1 hover:text-white"
+              onClick={() => goTab('login')}
+            >
+              Я подтвердила по ссылке в письме
+            </button>
+          </form>
+        ) : null}
+
+        {panel === 'forgot' ? (
+          <form onSubmit={onSubmitForgot} className="mt-8 space-y-4">
+            <label className="block text-left text-xs uppercase tracking-[0.15em] text-taupe-muted">
+              Email аккаунта
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="mt-2 w-full rounded-2xl border border-white/40 bg-white/85 px-4 py-3 text-ink shadow-inner outline-none backdrop-blur-sm focus:border-neon/50"
+              />
+            </label>
+            {error ? (
+              <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-sm text-red-800/80">
+                {error}
+              </motion.p>
+            ) : null}
+            {info ? <p className="text-sm text-emerald-300/90">{info}</p> : null}
+            <Button type="submit" variant="dark" className="w-full" loading={loading}>
+              Отправить ссылку восстановления
+            </Button>
+            <button
+              type="button"
+              className="w-full text-center text-xs text-white/65 transition hover:translate-x-1 hover:text-white"
+              onClick={() => goTab('login')}
+            >
+              Назад ко входу
+            </button>
+          </form>
+        ) : null}
+
+        {panel === 'recovery' ? (
+          <form onSubmit={onSubmitRecovery} className="mt-8 space-y-4">
+            <label className="block text-left text-xs uppercase tracking-[0.15em] text-taupe-muted">
+              Новый пароль
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="mt-2 w-full rounded-2xl border border-white/40 bg-white/85 px-4 py-3 text-ink shadow-inner outline-none backdrop-blur-sm focus:border-neon/50"
+              />
+            </label>
+            <label className="block text-left text-xs uppercase tracking-[0.15em] text-taupe-muted">
+              Повторите пароль
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={password2}
+                onChange={(e) => setPassword2(e.target.value)}
+                className="mt-2 w-full rounded-2xl border border-white/40 bg-white/85 px-4 py-3 text-ink shadow-inner outline-none backdrop-blur-sm focus:border-neon/50"
+              />
+            </label>
+            {error ? (
+              <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-sm text-red-800/80">
+                {error}
+              </motion.p>
+            ) : null}
+            {info ? <p className="text-sm text-emerald-300/90">{info}</p> : null}
+            <Button type="submit" variant="dark" className="w-full" loading={loading}>
+              Сохранить пароль
+            </Button>
+          </form>
+        ) : null}
 
         <p className="mt-6 text-center text-sm text-taupe-muted">
           <Link to="/" className="text-accent-rose underline-offset-4 hover:underline">
