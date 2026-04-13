@@ -1,0 +1,57 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-display: 'Syne', 'Outfit', system-ui, sans-serif;
+  --font-sans: 'Outfit', system-ui, -apple-system, sans-serif;
+
+  --color-ink: #161311;
+  --color-ink-muted: #5a534e;
+  --color-ink-faint: #8a827c;
+
+  /* Основной текст на тёмном стекле */
+  --color-taupe: #f3f0ed;
+  --color-taupe-muted: rgba(243, 240, 237, 0.62);
+  --color-cream: #ffffff;
+  --color-sand: #e8ddd4;
+  --color-sand-deep: #d4c4b8;
+  --color-blush: #f0d4dc;
+  --color-blush-deep: #e0b8c4;
+  --color-champagne: #f3ebe5;
+  --color-lavender-mist: #e4e0ed;
+  --color-accent: #c9a08f;
+  --color-accent-rose: #e894a8;
+  --color-accent-hot: #ff8fb8;
+  --color-neon: #ff3d7a;
+  --color-neon-strong: #ff1f68;
+
+  --color-vip-bronze: #3d3530;
+  --color-vip-surface: rgba(28, 24, 22, 0.72);
+  --color-accent-soft: rgba(255, 143, 184, 0.18);
+}
+
+@layer base {
+  html {
+    @apply antialiased scroll-smooth;
+  }
+
+  body {
+    @apply min-h-svh font-sans text-taupe;
+    background-color: #0f0c0b;
+    background-image:
+      radial-gradient(ellipse 100% 80% at 50% -20%, rgba(255, 100, 140, 0.18), transparent 55%),
+      radial-gradient(ellipse 80% 60% at 100% 40%, rgba(255, 200, 180, 0.12), transparent 50%),
+      radial-gradient(ellipse 70% 50% at 0% 70%, rgba(180, 200, 255, 0.08), transparent 45%),
+      linear-gradient(165deg, #1a1412 0%, #241c1a 40%, #2a2220 100%);
+    background-attachment: fixed;
+    background-size: cover;
+  }
+
+  #root {
+    @apply relative min-h-svh w-full;
+  }
+
+  ::selection {
+    background: rgba(255, 77, 141, 0.35);
+    color: var(--color-cream);
+  }
+}
