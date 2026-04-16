@@ -190,23 +190,23 @@ export function AuthPage() {
 
   return (
     <div className="mx-auto max-w-md">
-      <GlassPanel glow className="border-white/50">
-        <p className="text-xs uppercase tracking-[0.3em] text-accent-rose">Доступ</p>
+      <GlassPanel variant="raspberry" glow className="border-white/30">
+        <p className="text-xs uppercase tracking-[0.3em] text-raspberry-deep">Доступ</p>
         <h1 className="mt-2 font-display text-3xl text-taupe">{title}</h1>
-        <p className="mt-2 text-sm text-taupe-muted">
+        <p className="mt-2 text-sm leading-relaxed text-taupe-muted">
           {!isSupabaseConfigured
-            ? 'Подключите Supabase в .env.local, чтобы работали регистрация, восстановление и хранение клиентов.'
-            : 'Данные клиента и матрица сохраняются в базе Supabase (profiles и style_analyses).'}
+            ? 'Сейчас вход и регистрация недоступны — обратитесь в поддержку или попробуйте позже.'
+            : 'Укажите email и пароль: матрица и ответы анкеты сохранятся в вашем аккаунте.'}
         </p>
 
         {panel === 'verify' || panel === 'forgot' || panel === 'recovery' ? null : (
-          <div className="mt-6 flex rounded-full border border-white/25 bg-white/10 p-1 backdrop-blur-md">
+          <div className="mt-6 flex rounded-full border border-white/30 bg-white/10 p-1 backdrop-blur-md">
             <button
               type="button"
               className={`flex-1 rounded-full py-2 text-sm transition hover:-translate-y-0.5 hover:translate-x-1 ${
                 panel === 'login'
                   ? 'bg-gradient-to-b from-white/90 via-[#f8e7ef]/70 to-[#f3cede]/65 text-[#604255] shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_8px_22px_rgba(214,126,166,0.22)]'
-                  : 'text-white/50'
+                  : 'text-taupe-muted'
               }`}
               onClick={() => goTab('login')}
             >
@@ -217,7 +217,7 @@ export function AuthPage() {
               className={`flex-1 rounded-full py-2 text-sm transition hover:-translate-y-0.5 hover:translate-x-1 ${
                 panel === 'register'
                   ? 'bg-gradient-to-b from-white/90 via-[#f8e7ef]/70 to-[#f3cede]/65 text-[#604255] shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_8px_22px_rgba(214,126,166,0.22)]'
-                  : 'text-white/50'
+                  : 'text-taupe-muted'
               }`}
               onClick={() => goTab('register')}
             >
@@ -323,7 +323,7 @@ export function AuthPage() {
                 {error}
               </motion.p>
             ) : null}
-            {info ? <p className="text-sm text-emerald-300/90">{info}</p> : null}
+            {info ? <p className="text-sm text-emerald-700/90">{info}</p> : null}
             <Button type="submit" variant="dark" className="w-full" loading={loading}>
               Создать аккаунт
             </Button>
@@ -359,7 +359,7 @@ export function AuthPage() {
                 {error}
               </motion.p>
             ) : null}
-            {info ? <p className="text-sm text-emerald-300/90">{info}</p> : null}
+            {info ? <p className="text-sm text-emerald-700/90">{info}</p> : null}
             <Button type="submit" variant="dark" className="w-full" loading={loading}>
               Подтвердить и войти
             </Button>
@@ -372,7 +372,7 @@ export function AuthPage() {
             </button>
             <button
               type="button"
-              className="w-full text-center text-xs text-white/65 transition hover:translate-x-1 hover:text-white"
+              className="w-full text-center text-xs text-taupe-muted transition hover:translate-x-1 hover:text-taupe"
               onClick={() => goTab('login')}
             >
               Я подтвердила по ссылке в письме
@@ -397,13 +397,13 @@ export function AuthPage() {
                 {error}
               </motion.p>
             ) : null}
-            {info ? <p className="text-sm text-emerald-300/90">{info}</p> : null}
+            {info ? <p className="text-sm text-emerald-700/90">{info}</p> : null}
             <Button type="submit" variant="dark" className="w-full" loading={loading}>
               Отправить ссылку восстановления
             </Button>
             <button
               type="button"
-              className="w-full text-center text-xs text-white/65 transition hover:translate-x-1 hover:text-white"
+              className="w-full text-center text-xs text-taupe-muted transition hover:translate-x-1 hover:text-taupe"
               onClick={() => goTab('login')}
             >
               Назад ко входу
@@ -440,7 +440,7 @@ export function AuthPage() {
                 {error}
               </motion.p>
             ) : null}
-            {info ? <p className="text-sm text-emerald-300/90">{info}</p> : null}
+            {info ? <p className="text-sm text-emerald-700/90">{info}</p> : null}
             <Button type="submit" variant="dark" className="w-full" loading={loading}>
               Сохранить пароль
             </Button>

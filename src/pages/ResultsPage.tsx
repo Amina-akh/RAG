@@ -1,20 +1,26 @@
 import { motion } from 'framer-motion'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { InnovationAura } from '@/components/hero/InnovationAura'
 import { PaywallModal } from '@/components/paywall/PaywallModal'
 import { Button } from '@/components/ui/Button'
+import { DataFlow } from '@/components/ui/DataFlow'
 import { GlassPanel } from '@/components/ui/GlassPanel'
+import { StyleShellSkeleton } from '@/components/ui/StyleShellSkeleton'
+import { buildStyleMatrix, isQuizComplete } from '@/lib/algorithm'
 import { ARCHETYPE_LABELS } from '@/lib/archetypeData'
 import { summarizeQuizAnswers } from '@/lib/quizLabels'
-import { saveAnalysis } from '@/lib/supabase'
+import { isSupabaseConfigured, listAnalyses, saveAnalysis } from '@/lib/supabase'
 import { KIBBE_TYPIQUE_DETAIL } from '@/lib/styleData'
-import type { PlanTier } from '@/lib/types'
-import { buildWildberriesLinks, linkLimitForPlan } from '@/lib/wildberries'
+import type { PlanTier, StyleMatrix } from '@/lib/types'
+import { buildWildberriesLinks, linkLimitForPlan, WB_CATEGORY_ORDER } from '@/lib/wildberries'
+import { useAppStateStore } from '@/store/appStateStore'
 import { useAuthStore } from '@/store/authStore'
 import { useQuizStore } from '@/store/quizStore'
 import { useEffectivePlan, useSubscriptionStore } from '@/store/subscriptionStore'
-import { buildStyleMatrix } from '@/lib/algorithm'
+
+function buildCloudSaveSignature(userId: string, matrix: StyleMatrix) {
+  return `${userId}:${matrix.colorType}:${matrix.styleType}:${matrix.archetypePrimary ?? ''}:${matrix.archetypeSecondary ?? ''}`
+}
 
 function isExpandedTypagePlan(plan: PlanTier): boolean {
   return (
@@ -32,16 +38,29 @@ function isExpandedTypagePlan(plan: PlanTier): boolean {
 export function ResultsPage() {
   const result = useQuizStore((s) => s.result)
   const answers = useQuizStore((s) => s.answers)
+  const hasHydrated = useQuizStore((s) => s.hasHydrated)
+  const cloudSaveSignature = useQuizStore((s) => s.cloudSaveSignature)
+  const mergeSession = useQuizStore((s) => s.mergeSession)
+  const noteCloudSaved = useQuizStore((s) => s.noteCloudSaved)
   const user = useAuthStore((s) => s.user)
   const profile = useAuthStore((s) => s.profile)
   const authLoading = useAuthStore((s) => s.loading)
   const initialized = useAuthStore((s) => s.initialized)
   const guestPlan = useSubscriptionStore((s) => s.guestPlan)
+  const lastUpdatedAt = useAppStateStore((s) => s.lastUpdatedAt)
+  const refreshAll = useAppStateStore((s) => s.refreshAll)
   const [paywall, setPaywall] = useState(false)
-  const [saved, setSaved] = useState(false)
   const setResult = useQuizStore((s) => s.setResult)
+  const patchResult = useQuizStore((s) => s.patchResult)
+  const [restoreDone, setRestoreDone] = useState(false)
+  const bootRef = useRef(false)
 
-  const normalizedResult = result ?? buildStyleMatrix(answers)
+  const normalizedResult = useMemo(() => {
+    if (!hasHydrated) return null
+    if (result) return result
+    if (isQuizComplete(answers)) return buildStyleMatrix(answers)
+    return null
+  }, [hasHydrated, result, answers])
 
   const plan = useEffectivePlan(profile?.plan)
   const limit = linkLimitForPlan(plan)
@@ -51,32 +70,105 @@ export function ResultsPage() {
     return buildWildberriesLinks(normalizedResult.colorType, normalizedResult.styleType, limit)
   }, [normalizedResult, limit])
 
+  const wbByCategory = useMemo(() => {
+    const map = new Map<string, typeof links>()
+    for (const l of links) {
+      map.set(l.tag, [...(map.get(l.tag) ?? []), l])
+    }
+    const order = WB_CATEGORY_ORDER as readonly string[]
+    const head = order.filter((tag) => map.has(tag)).map((tag) => ({ tag, items: map.get(tag)! }))
+    const restKeys = [...map.keys()].filter((k) => !order.includes(k))
+    const tail = restKeys.map((tag) => ({ tag, items: map.get(tag)! }))
+    return [...head, ...tail]
+  }, [links])
+
   const typage = normalizedResult ? KIBBE_TYPIQUE_DETAIL[normalizedResult.styleType] : null
   const expandedTypage = isExpandedTypagePlan(plan)
 
+  const syncSource = lastUpdatedAt ?? normalizedResult?.lastSyncedAt
+  const syncLabel = syncSource
+    ? new Date(syncSource).toLocaleString('ru-RU', {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : 'ещё не синхронизировали'
+
   useEffect(() => {
-    if (!result) {
-      setResult(normalizedResult)
+    if (!hasHydrated) return
+    if (result) {
+      setRestoreDone(true)
+      return
     }
-  }, [result, normalizedResult, setResult])
+    if (!user || !isSupabaseConfigured) {
+      setRestoreDone(true)
+      return
+    }
+    let alive = true
+    setRestoreDone(false)
+    void listAnalyses(user.id).then((rows) => {
+      if (!alive) return
+      const latest = rows[0]
+      if (latest) {
+        mergeSession({ result: latest.result, answers: latest.quiz_snapshot })
+        useAppStateStore.getState().hydrateFromStyleMatrix(latest.result)
+      }
+      setRestoreDone(true)
+    })
+    return () => {
+      alive = false
+    }
+  }, [hasHydrated, user, result, mergeSession])
+
+  useEffect(() => {
+    if (!hasHydrated || !restoreDone || bootRef.current) return
+    if (result) {
+      bootRef.current = true
+      return
+    }
+    if (!isQuizComplete(answers)) return
+    setResult(buildStyleMatrix(answers))
+    bootRef.current = true
+  }, [hasHydrated, restoreDone, result, answers, setResult])
+
+  useEffect(() => {
+    if (!result) return
+    const app = useAppStateStore.getState()
+    const need =
+      result.coreEnergy == null ||
+      result.coreBalance == null ||
+      result.blogPopularityPct == null ||
+      result.lastSyncedAt == null
+    if (!need) return
+    patchResult({
+      coreEnergy: result.coreEnergy ?? app.coreEnergy,
+      coreBalance: result.coreBalance ?? app.coreBalance,
+      blogPopularityPct: result.blogPopularityPct ?? app.blogPopularity,
+      blogWeeklyGrowthPct: result.blogWeeklyGrowthPct ?? app.blogWeeklyGrowth,
+      lastSyncedAt: result.lastSyncedAt ?? app.lastUpdatedAt ?? new Date().toISOString(),
+    })
+  }, [result, patchResult])
 
   useEffect(() => {
     const run = async () => {
-      if (!user || !normalizedResult || saved) return
+      if (!user || !normalizedResult || !hasHydrated) return
+      const sig = buildCloudSaveSignature(user.id, normalizedResult)
+      if (cloudSaveSignature === sig) return
       const id = await saveAnalysis(user.id, normalizedResult, answers)
-      if (id) setSaved(true)
+      if (id) noteCloudSaved(sig)
     }
     void run()
-  }, [user, normalizedResult, answers, saved])
-
-  if (!normalizedResult) return null
+  }, [user, normalizedResult, answers, cloudSaveSignature, hasHydrated, noteCloudSaved])
 
   const authReady = initialized && !authLoading
-  if (!authReady) {
+  const waitingCloud = Boolean(user && isSupabaseConfigured && hasHydrated && !result && !restoreDone)
+  const showSkeleton = !hasHydrated || !authReady || waitingCloud
+
+  if (showSkeleton) {
     return (
-      <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3 text-taupe-muted">
-        <span className="size-8 animate-spin rounded-full border-2 border-white/30 border-t-neon" />
-        <span className="text-sm tracking-wide">Загрузка профиля…</span>
+      <div className="space-y-6">
+        <StyleShellSkeleton label="Загружаем вашу матрицу и сохранённые ответы…" />
       </div>
     )
   }
@@ -84,12 +176,14 @@ export function ResultsPage() {
   if (!user) {
     return (
       <div className="mx-auto max-w-lg space-y-6">
-        <GlassPanel glow className="border-white/25">
-          <p className="text-xs uppercase tracking-[0.3em] text-neon">Шаг перед матрицей</p>
-          <h1 className="mt-3 font-display text-3xl text-taupe">Регистрация обязательна</h1>
-          <p className="mt-3 text-sm leading-relaxed text-taupe-muted">
+        <GlassPanel variant="functional">
+          <p className="text-xs uppercase tracking-[0.3em] text-[#7a5c6a]">Шаг перед матрицей</p>
+          <h1 className="mt-3 font-display text-3xl text-[#2f2530]">Создайте аккаунт</h1>
+          <p className="mt-3 text-sm leading-relaxed text-[#4d404a]">
+            Создайте аккаунт, чтобы открыть свою матрицу и личный стиль.
+            <br />
             Чтобы увидеть матрицу и подборки, создайте аккаунт: укажите имя, email и пароль.
-            На почту придёт письмо от Supabase для подтверждения адреса.
+            На почту придёт письмо со ссылкой для подтверждения адреса.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <Link to="/auth?next=/results" className="flex-1">
@@ -101,6 +195,25 @@ export function ResultsPage() {
               <Button variant="outline" className="w-full">
                 Уже есть аккаунт
               </Button>
+            </Link>
+          </div>
+        </GlassPanel>
+      </div>
+    )
+  }
+
+  if (!normalizedResult) {
+    return (
+      <div className="mx-auto max-w-lg space-y-6">
+        <GlassPanel variant="functional">
+          <p className="text-xs uppercase tracking-[0.3em] text-[#7a5c6a]">Матрица пока пуста</p>
+          <h1 className="mt-3 font-display text-3xl text-[#2f2530]">Пройдите анкету</h1>
+          <p className="mt-3 text-sm leading-relaxed text-[#4d404a]">
+            После анкеты здесь появится персональная матрица, подборки и рекомендации.
+          </p>
+          <div className="mt-6">
+            <Link to="/quiz">
+              <Button variant="dark">Перейти к анкете</Button>
             </Link>
           </div>
         </GlassPanel>
@@ -129,19 +242,36 @@ export function ResultsPage() {
           </div>
         </div>
 
-        <GlassPanel className="border-white/25 bg-white/10 p-5 lg:sticky lg:top-28">
-          <InnovationAura compact />
-          <p className="mt-5 text-center text-[10px] uppercase tracking-[0.28em] text-white/50">Срез матрицы</p>
+        <GlassPanel variant="functional" className="border-white/35 bg-white/18 py-4 backdrop-blur-xl">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="text-xs leading-relaxed text-[#4d404a]">
+              <p>
+                <span className="font-medium text-[#3a2f39]">Последнее обновление:</span> {syncLabel}
+              </p>
+              <p className="mt-1 text-[11px] text-[#6a5662]">
+                Энергия {normalizedResult.coreEnergy ?? '—'}% · баланс {normalizedResult.coreBalance ?? '—'}%
+              </p>
+            </div>
+            <Button variant="outline" type="button" className="shrink-0 border-white/55" onClick={() => refreshAll()}>
+              Обновить состояние
+            </Button>
+          </div>
+        </GlassPanel>
+
+        <GlassPanel variant="functional" className="relative p-5 lg:sticky lg:top-28">
+          <DataFlow className="opacity-45" />
+          <div className="pointer-events-none absolute inset-x-8 top-10 mx-auto h-24 rounded-full bg-[radial-gradient(ellipse_at_50%_50%,rgba(200,130,170,0.2),transparent_72%)] blur-xl" />
+          <p className="mt-5 text-center text-[10px] uppercase tracking-[0.28em] text-[#7d606d]">Срез матрицы</p>
           <div className="mt-3 flex flex-wrap justify-center gap-2">
-            <span className="rounded-full border border-white/25 bg-white/[0.06] px-3 py-1.5 text-xs text-taupe">
+            <span className="rounded-full border border-white/70 bg-white/75 px-3 py-1.5 text-xs text-[#3a2f39]">
               {normalizedResult.colorType}
             </span>
-            <span className="rounded-full border border-white/25 bg-white/[0.06] px-3 py-1.5 text-xs text-taupe">
+            <span className="rounded-full border border-white/70 bg-white/75 px-3 py-1.5 text-xs text-[#3a2f39]">
               {normalizedResult.styleType}
             </span>
           </div>
           {normalizedResult.archetypeNarrative ? (
-            <p className="mt-4 text-center text-xs leading-relaxed text-taupe-muted">{normalizedResult.archetypeNarrative}</p>
+            <p className="mt-4 text-center text-xs leading-relaxed text-[#4d404a]">{normalizedResult.archetypeNarrative}</p>
           ) : null}
         </GlassPanel>
       </div>
@@ -158,7 +288,7 @@ export function ResultsPage() {
           <p className="mt-3 max-w-3xl text-sm leading-relaxed text-taupe-muted">
             {normalizedResult.archetypeNarrative}
           </p>
-          <p className="mt-4 text-[10px] uppercase tracking-[0.2em] text-white/45">Гардеробная нить</p>
+          <p className="mt-4 text-[10px] uppercase tracking-[0.2em] text-taupe-muted">Гардеробная нить</p>
           <ul className="mt-2 flex flex-wrap gap-2">
             {ARCHETYPE_LABELS[normalizedResult.archetypePrimary].wardrobe.map((w) => (
               <li
@@ -175,7 +305,7 @@ export function ResultsPage() {
                 key={row.label}
                 className="rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs"
               >
-                <span className="text-[10px] uppercase tracking-[0.18em] text-white/40">{row.label}</span>
+                <span className="text-[10px] uppercase tracking-[0.18em] text-taupe-muted">{row.label}</span>
                 <p className="mt-1 font-medium text-taupe">{row.value}</p>
               </div>
             ))}
@@ -185,7 +315,7 @@ export function ResultsPage() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <GlassPanel glow className="border-white/25">
-          <p className="text-xs uppercase tracking-[0.2em] text-white/45">Цветотип</p>
+          <p className="text-xs uppercase tracking-[0.2em] text-taupe-muted">Цветотип</p>
           <p className="mt-2 font-display text-3xl text-taupe">{normalizedResult.colorType}</p>
           <div className="mt-6 flex flex-wrap gap-2">
             {normalizedResult.palette.map((hex) => (
@@ -200,7 +330,7 @@ export function ResultsPage() {
         </GlassPanel>
 
         <GlassPanel className="border-white/25">
-          <p className="text-xs uppercase tracking-[0.2em] text-white/45">Типаж</p>
+          <p className="text-xs uppercase tracking-[0.2em] text-taupe-muted">Типаж</p>
           <p className="mt-2 font-display text-3xl text-taupe">{normalizedResult.styleType}</p>
           <div className="mt-6 grid grid-cols-2 gap-3 text-sm">
             {(
@@ -215,7 +345,7 @@ export function ResultsPage() {
                 key={label}
                 className="rounded-xl border border-white/15 bg-white/8 px-3 py-2 backdrop-blur-sm"
               >
-                <span className="text-white/45">{label}</span>
+                <span className="text-taupe-muted">{label}</span>
                 <span className="ml-2 font-medium text-taupe">{val}</span>
               </div>
             ))}
@@ -243,7 +373,7 @@ export function ResultsPage() {
           </ul>
           {expandedTypage ? (
             <ul className="mt-4 space-y-2 border-t border-white/20 pt-4 text-sm text-taupe-muted">
-              <p className="text-xs uppercase tracking-[0.2em] text-white/40">Осторожно</p>
+              <p className="text-xs uppercase tracking-[0.2em] text-taupe-muted">Осторожно</p>
               {typage.avoidLines.map((line) => (
                 <li key={line} className="flex gap-2">
                   <span className="text-taupe/35">—</span>
@@ -276,7 +406,7 @@ export function ResultsPage() {
           <ul className="mt-4 space-y-2 text-sm text-taupe-muted">
             {normalizedResult.forbiddenStyles.map((x) => (
               <li key={x} className="flex gap-2">
-                <span className="text-white/35">—</span>
+                <span className="text-taupe-muted">—</span>
                 {x}
               </li>
             ))}
@@ -284,35 +414,43 @@ export function ResultsPage() {
         </GlassPanel>
       </div>
 
-      <GlassPanel glow className="border-white/50">
+      <GlassPanel variant="functional" className="relative border-white/55">
+        <DataFlow className="opacity-35" />
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
-            <h2 className="font-display text-2xl text-taupe">Wildberries</h2>
-            <p className="mt-1 text-sm text-taupe-muted">
-              Динамические поисковые ссылки. Сейчас: {links.length} для тарифа {plan}
-              {profile?.plan ? '' : ` · гость ${guestPlan}`}.
+            <h2 className="font-display text-2xl text-[#2f2530]">Wildberries</h2>
+            <p className="mt-1 text-sm text-[#4d404a]">
+              Прямые ссылки на карточки товаров по категориям. Показано: {links.length} из лимита тарифа {plan}
+              {profile?.plan ? '' : ` · гость ${guestPlan}`}. При нехватке слотов добавляются поисковые подборки.
             </p>
           </div>
           <Button variant="outline" type="button" onClick={() => setPaywall(true)}>
             Улучшить тариф
           </Button>
         </div>
-        <div className="mt-6 grid gap-3 sm:grid-cols-2">
-          {links.map((l, i) => (
-            <motion.a
-              key={l.id}
-              href={l.url}
-              target="_blank"
-              rel="noreferrer"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.03 }}
-              className="group rounded-2xl border border-white/20 bg-white/10 px-4 py-3 shadow-sm backdrop-blur-md transition hover:border-neon/45 hover:bg-white/15 hover:shadow-[0_8px_28px_rgba(255,61,122,0.15)]"
-            >
-              <p className="text-xs uppercase tracking-[0.15em] text-white/45">{l.tag}</p>
-              <p className="mt-1 text-sm text-taupe group-hover:text-neon">{l.label}</p>
-              <p className="mt-2 text-[10px] text-taupe/35">wildberries.ru →</p>
-            </motion.a>
+        <div className="mt-8 space-y-8">
+          {wbByCategory.map((group, gi) => (
+            <div key={group.tag}>
+              <p className="mb-3 text-xs uppercase tracking-[0.28em] text-[#7d606d]">{group.tag}</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {group.items.map((l, i) => (
+                  <motion.a
+                    key={l.id}
+                    href={l.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: gi * 0.06 + i * 0.03 }}
+                    className="group rounded-2xl border border-white/65 bg-white/72 px-4 py-3 shadow-sm backdrop-blur-md transition hover:border-[#c496ae] hover:bg-white/85 hover:shadow-[0_10px_28px_rgba(145,85,110,0.16)]"
+                  >
+                    <p className="text-xs uppercase tracking-[0.15em] text-[#7d606d]">{l.tag}</p>
+                    <p className="mt-1 text-sm text-[#2f2530] group-hover:text-[#4d3f49]">{l.label}</p>
+                    <p className="mt-2 text-[10px] text-taupe/40">wildberries.ru →</p>
+                  </motion.a>
+                ))}
+              </div>
+            </div>
           ))}
         </div>
       </GlassPanel>

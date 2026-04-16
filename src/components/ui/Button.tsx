@@ -27,13 +27,13 @@ export function Button({
     'relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-full px-8 py-3.5 text-sm font-medium tracking-[0.12em] transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-rose/45 disabled:opacity-40 disabled:transform-none'
   const styles: Record<Variant, string> = {
     primary:
-      'border border-white/60 bg-gradient-to-b from-white/70 via-[#f8e6ee]/65 to-[#f3d4e1]/60 text-[#674a5c] backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_10px_30px_rgba(222,150,182,0.22)]',
+      'border border-white/45 bg-[linear-gradient(165deg,rgba(255,255,255,0.34),rgba(243,222,232,0.26),rgba(165,91,122,0.2))] text-[#4a3440] backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.72),0_14px_34px_rgba(132,74,99,0.2)]',
     ghost:
-      'border border-transparent bg-transparent text-taupe-muted hover:border-white/30 hover:bg-white/25',
+      'border border-taupe/15 bg-white/25 text-[#3d2c36] hover:border-taupe/25 hover:bg-white/40',
     outline:
-      'border border-white/60 bg-white/30 text-[#6a4d60] backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_8px_24px_rgba(214,152,180,0.18)]',
+      'border border-taupe/20 bg-[linear-gradient(160deg,rgba(255,255,255,0.55),rgba(252,245,248,0.42),rgba(236,210,224,0.35))] text-[#3d2c36] backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.72),0_10px_28px_rgba(130,74,98,0.14)]',
     dark:
-      'border border-[#dca6be]/65 bg-gradient-to-b from-[#fbeaf1]/85 via-[#f6d7e5]/80 to-[#efbed3]/78 text-[#5f4054] backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_14px_34px_rgba(214,126,166,0.28)]',
+      'border border-white/46 bg-[linear-gradient(160deg,rgba(255,255,255,0.3),rgba(229,199,214,0.25),rgba(146,82,110,0.22))] text-[#4a3440] backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.7),0_16px_36px_rgba(121,68,92,0.24)]',
   }
 
   return (
@@ -41,14 +41,16 @@ export function Button({
       type={type}
       onClick={onClick}
       whileHover={{
-        scale: disabled || loading ? 1 : 1.015,
-        y: disabled || loading ? 0 : -2,
-        x: disabled || loading ? 0 : 3,
-        rotateX: disabled || loading ? 0 : -3,
-        rotateY: disabled || loading ? 0 : 2,
-        boxShadow: disabled || loading ? undefined : '0 16px 36px rgba(214,126,166,0.28), inset 0 1px 0 rgba(255,255,255,0.92)',
+        filter: disabled || loading ? 'brightness(1)' : 'brightness(1.04)',
+        boxShadow:
+          disabled || loading
+            ? undefined
+            : '0 12px 24px rgba(132,74,99,0.16), 0 0 12px rgba(231,196,215,0.16), inset 0 1px 0 rgba(255,255,255,0.66)',
       }}
-      whileTap={{ scale: disabled || loading ? 1 : 0.98 }}
+      whileTap={{
+        filter: disabled || loading ? 'brightness(1)' : 'brightness(0.98)',
+        borderRadius: disabled || loading ? '9999px' : '1.45rem',
+      }}
       style={{ transformStyle: 'preserve-3d' }}
       className={clsx(base, styles[variant], className)}
       disabled={disabled || loading}

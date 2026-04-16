@@ -1,111 +1,623 @@
-import { motion } from 'framer-motion'
-import { useMemo, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Button } from '@/components/ui/Button'
 import { GlassPanel } from '@/components/ui/GlassPanel'
-import { BLOG_POSTS } from '@/lib/blogPosts'
+import {
+  DEFAULT_FOLLOWING,
+  getSocialUserById,
+  ME_USER_ID,
+  SOCIAL_USERS,
+} from '@/lib/socialFeed'
+import { useAppStateStore } from '@/store/appStateStore'
+import { useBlogFeedStore } from '@/store/blogFeedStore'
 
-const fade = {
-  initial: { opacity: 0, y: 16 },
-  animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.4 },
+type FeedTab = 'all' | 'following'
+type SortMode = 'new' | 'hot'
+
+type DraftState = {
+  text: string
+  tags: string
+  photos: string
+}
+
+const initialDraft: DraftState = {
+  text: '',
+  tags: '',
+  photos: '',
+}
+
+function formatDateTime(iso: string): string {
+  return new Date(iso).toLocaleString('ru-RU', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+function relativeTime(iso: string): string {
+  const diff = Date.now() - new Date(iso).getTime()
+  const m = Math.max(1, Math.floor(diff / 60000))
+  if (m < 60) return `${m} мин назад`
+  const h = Math.floor(m / 60)
+  if (h < 24) return `${h} ч назад`
+  const d = Math.floor(h / 24)
+  return `${d} д назад`
 }
 
 export function BlogIndexPage() {
-  const [q, setQ] = useState('')
-  const [cat, setCat] = useState<string | null>(null)
+  const posts = useBlogFeedStore((s) => s.posts)
+  const setPosts = useBlogFeedStore((s) => s.setPosts)
+  const recalculateBlogMetrics = useAppStateStore((s) => s.recalculateBlogMetrics)
+  const [feedTab, setFeedTab] = useState<FeedTab>('all')
+  const [sortMode, setSortMode] = useState<SortMode>('new')
+  const [following, setFollowing] = useState<string[]>(DEFAULT_FOLLOWING)
+  const [activeProfileId, setActiveProfileId] = useState<string>(ME_USER_ID)
+  const [openComments, setOpenComments] = useState<Record<string, boolean>>({})
+  const [commentInputs, setCommentInputs] = useState<Record<string, string>>({})
+  const [replyTo, setReplyTo] = useState<Record<string, string | null>>({})
+  const [draft, setDraft] = useState<DraftState>(initialDraft)
+  const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null)
+  const [showPreview, setShowPreview] = useState(false)
 
-  const cats = useMemo(() => {
-    const s = new Set(BLOG_POSTS.map((p) => p.category))
-    return [...s]
-  }, [])
+  useEffect(() => {
+    recalculateBlogMetrics()
+  }, [posts, recalculateBlogMetrics])
 
-  const filtered = useMemo(() => {
-    const t = q.trim().toLowerCase()
-    return BLOG_POSTS.filter((p) => {
-      const okCat = !cat || p.category === cat
-      if (!t) return okCat
-      const okText =
-        p.title.toLowerCase().includes(t) ||
-        p.excerpt.toLowerCase().includes(t) ||
-        p.category.toLowerCase().includes(t)
-      return okCat && okText
+  const profile = useMemo(() => getSocialUserById(activeProfileId), [activeProfileId])
+  const activeProfile = profile ?? SOCIAL_USERS[0]
+
+  const filteredPosts = useMemo(() => {
+    let source = [...posts]
+    if (feedTab === 'following') {
+      source = source.filter((p) => following.includes(p.authorId) || p.authorId === ME_USER_ID)
+    }
+    source.sort((a, b) => {
+      if (sortMode === 'hot') {
+        const ah = a.likes + a.comments.length * 2
+        const bh = b.likes + b.comments.length * 2
+        if (ah !== bh) return bh - ah
+      }
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     })
-  }, [q, cat])
+    return source
+  }, [posts, feedTab, following, sortMode])
+
+  const profilePosts = useMemo(
+    () => posts.filter((p) => p.authorId === activeProfileId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    [posts, activeProfileId],
+  )
+
+  const totalLikes = useMemo(() => posts.reduce((sum, p) => sum + p.likes, 0), [posts])
+  const draftTagList = useMemo(
+    () =>
+      draft.tags
+        .split(',')
+        .map((x) => x.trim())
+        .filter(Boolean),
+    [draft.tags],
+  )
+  const draftPhotos = useMemo(
+    () =>
+      draft.photos
+        .split(',')
+        .map((x) => x.trim())
+        .filter(Boolean),
+    [draft.photos],
+  )
+
+  const toggleLike = (postId: string) => {
+    setPosts((prev) =>
+      prev.map((p) =>
+        p.id === postId
+          ? {
+              ...p,
+              likedByMe: !p.likedByMe,
+              likes: p.likedByMe ? Math.max(0, p.likes - 1) : p.likes + 1,
+            }
+          : p,
+      ),
+    )
+  }
+
+  const addComment = (postId: string) => {
+    const input = (commentInputs[postId] ?? '').trim()
+    if (!input) return
+    const parentId = replyTo[postId] ?? undefined
+    setPosts((prev) =>
+      prev.map((p) =>
+        p.id === postId
+          ? {
+              ...p,
+              comments: [
+                ...p.comments,
+                {
+                  id: `${postId}-c-${Date.now()}`,
+                  authorId: ME_USER_ID,
+                  text: input,
+                  createdAt: new Date().toISOString(),
+                  parentId,
+                },
+              ],
+            }
+          : p,
+      ),
+    )
+    setCommentInputs((prev) => ({ ...prev, [postId]: '' }))
+    setReplyTo((prev) => ({ ...prev, [postId]: null }))
+  }
+
+  const removeMyComment = (postId: string, commentId: string) => {
+    setPosts((prev) =>
+      prev.map((p) =>
+        p.id === postId
+          ? {
+              ...p,
+              comments: p.comments.filter((c) => c.id !== commentId && c.parentId !== commentId),
+            }
+          : p,
+      ),
+    )
+  }
+
+  const reportComment = () => {
+    window.alert('Жалоба отправлена модератору. Спасибо!')
+  }
+
+  const toggleFollow = (userId: string) => {
+    if (userId === ME_USER_ID) return
+    setFollowing((prev) => (prev.includes(userId) ? prev.filter((id) => id !== userId) : [...prev, userId]))
+  }
+
+  const saveDraft = () => {
+    setDraftSavedAt(new Date().toISOString())
+  }
+
+  const publishPost = () => {
+    if (!draft.text.trim()) return
+    setPosts((prev) => [
+      {
+        id: `post-me-${Date.now()}`,
+        authorId: ME_USER_ID,
+        text: draft.text.trim(),
+        photos: draftPhotos.length ? draftPhotos : ['/gallery/IMG_4031.JPG'],
+        tags: draftTagList,
+        createdAt: new Date().toISOString(),
+        likes: 0,
+        comments: [],
+      },
+      ...prev,
+    ])
+    setDraft(initialDraft)
+    setDraftSavedAt(null)
+    setShowPreview(false)
+  }
+
+  const removeMyPost = (postId: string) => {
+    setPosts((prev) => prev.filter((p) => p.id !== postId || p.authorId !== ME_USER_ID))
+  }
 
   return (
-    <div className="space-y-10 pb-16">
-      <div>
-        <p className="text-xs uppercase tracking-[0.35em] text-neon">Блок</p>
-        <h1 className="mt-2 font-display text-4xl tracking-tight text-taupe md:text-5xl">Материалы о стиле</h1>
-        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-taupe-muted">
-          Типажи, архетипы, подача, гардероб и психология образа — короткие статьи, которые можно читать между делом
-          и возвращаться к ним из кабинета.
-        </p>
-      </div>
-
-      <GlassPanel className="border-white/40 bg-white/35">
-        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <label className="block flex-1 text-xs uppercase tracking-[0.2em] text-taupe-muted">
-            Поиск
-            <input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="типаж, архетип, цвет…"
-              className="mt-2 w-full rounded-2xl border border-white/50 bg-white/10 px-4 py-3 text-sm text-taupe outline-none backdrop-blur-md focus:border-neon/50"
-            />
-          </label>
-          <div className="flex flex-wrap gap-2">
+    <div className="space-y-6 md:space-y-8">
+      <section className="grid gap-4 md:gap-6 lg:grid-cols-[1.35fr_0.65fr]">
+        <GlassPanel variant="raspberry" glow className="rounded-[2rem]">
+          <p className="text-xs uppercase tracking-[0.32em] text-raspberry-deep drop-shadow-[0_1px_0_rgba(255,255,255,0.55)]">
+            Блог сообщества
+          </p>
+          <h1 className="mt-3 font-display text-3xl text-taupe drop-shadow-[0_1px_0_rgba(255,255,255,0.6)] md:text-5xl">
+            Образы, истории
+            <br />
+            и вдохновение
+          </h1>
+          <p className="mt-4 max-w-2xl text-base leading-relaxed text-taupe">
+            Делитесь снимками и мыслями, отмечайте тегами, отвечайте в комментариях — ваши публикации повышают заметность
+            в ленте.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
             <button
               type="button"
-              onClick={() => setCat(null)}
-              className={`rounded-full px-4 py-2 text-xs font-medium tracking-wide transition hover:-translate-y-0.5 hover:translate-x-1 ${
-                !cat
-                  ? 'border border-[#dfaac3]/70 bg-gradient-to-b from-white/90 via-[#f8e7ef]/68 to-[#f3cede]/62 text-[#604255] shadow-[inset_0_1px_0_rgba(255,255,255,0.94),0_10px_24px_rgba(214,126,166,0.22)]'
-                  : 'border border-white/55 bg-white/25 text-taupe-muted hover:border-[#dfaac3]/65'
+              onClick={() => setFeedTab('all')}
+              className={`rounded-full border px-4 py-2 text-xs uppercase tracking-[0.2em] transition ${
+                feedTab === 'all'
+                  ? 'border-raspberry/35 bg-white/70 text-taupe shadow-sm'
+                  : 'border-taupe/15 bg-white/35 text-taupe-muted hover:bg-white/55'
               }`}
             >
-              Все
+              Все посты
             </button>
-            {cats.map((c) => (
+            <button
+              type="button"
+              onClick={() => setFeedTab('following')}
+              className={`rounded-full border px-4 py-2 text-xs uppercase tracking-[0.2em] transition ${
+                feedTab === 'following'
+                  ? 'border-raspberry/35 bg-white/70 text-taupe shadow-sm'
+                  : 'border-taupe/15 bg-white/35 text-taupe-muted hover:bg-white/55'
+              }`}
+            >
+              Подписки
+            </button>
+            <button
+              type="button"
+              onClick={() => setSortMode((s) => (s === 'new' ? 'hot' : 'new'))}
+              className="rounded-full border border-taupe/15 bg-white/40 px-4 py-2 text-xs uppercase tracking-[0.2em] text-taupe-muted transition hover:bg-white/60"
+            >
+              {sortMode === 'new' ? 'Сортировка: новые' : 'Сортировка: активность'}
+            </button>
+          </div>
+        </GlassPanel>
+
+        <GlassPanel variant="raspberry" className="rounded-[2rem]">
+          <p className="text-xs uppercase tracking-[0.28em] text-taupe-muted">Сейчас в ленте</p>
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <div className="rounded-2xl border border-white/30 bg-white/14 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]">
+              <p className="text-[11px] uppercase tracking-[0.2em] text-taupe-muted">Посты</p>
+              <p className="mt-1 font-display text-2xl text-taupe">{posts.length}</p>
+            </div>
+            <div className="rounded-2xl border border-white/30 bg-white/14 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]">
+              <p className="text-[11px] uppercase tracking-[0.2em] text-taupe-muted">Лайки</p>
+              <p className="mt-1 font-display text-2xl text-taupe">{totalLikes}</p>
+            </div>
+          </div>
+          <p className="mt-4 text-sm leading-relaxed text-taupe">
+            Черновик можно сохранить и вернуться позже. После публикации пост появляется в общей ленте и влияет на ваш охват.
+          </p>
+          <Link to="/dashboard" className="mt-4 inline-block">
+            <Button variant="outline">К кабинету</Button>
+          </Link>
+        </GlassPanel>
+      </section>
+
+      <section className="grid gap-4 md:gap-6 xl:grid-cols-[1.1fr_1.55fr_0.85fr]">
+        <GlassPanel variant="raspberry" className="h-fit rounded-[2rem] xl:order-1">
+          <p className="text-xs uppercase tracking-[0.24em] text-taupe-muted">Редактор поста</p>
+          <p className="mt-2 text-sm leading-relaxed text-taupe">
+            Один пост, несколько фото, теги и предпросмотр перед публикацией.
+          </p>
+          <div className="mt-4 space-y-3">
+            <textarea
+              value={draft.text}
+              onChange={(e) => setDraft((d) => ({ ...d, text: e.target.value }))}
+              placeholder="История образа, настроение, трансформация..."
+              className="min-h-32 w-full rounded-2xl border border-taupe/15 bg-white/75 px-4 py-3 text-[15px] leading-relaxed text-ink placeholder:text-taupe-muted outline-none transition focus:border-raspberry/35 focus:bg-white"
+            />
+            <input
+              value={draft.photos}
+              onChange={(e) => setDraft((d) => ({ ...d, photos: e.target.value }))}
+              placeholder="Ссылки на фото через запятую (или оставьте пустым — подставим кадр по умолчанию)"
+              className="w-full rounded-2xl border border-taupe/15 bg-white/75 px-4 py-3 text-sm text-ink placeholder:text-taupe-muted outline-none transition focus:border-raspberry/35 focus:bg-white"
+            />
+            <input
+              value={draft.tags}
+              onChange={(e) => setDraft((d) => ({ ...d, tags: e.target.value }))}
+              placeholder="Теги: стиль, образ, вдохновение"
+              className="w-full rounded-2xl border border-taupe/15 bg-white/75 px-4 py-3 text-sm text-ink placeholder:text-taupe-muted outline-none transition focus:border-raspberry/35 focus:bg-white"
+            />
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button variant="ghost" onClick={() => setShowPreview((v) => !v)}>
+              {showPreview ? 'Скрыть превью' : 'Предпросмотр'}
+            </Button>
+            <Button variant="outline" onClick={saveDraft}>
+              Сохранить черновик
+            </Button>
+            <Button variant="dark" onClick={publishPost}>
+              Опубликовать
+            </Button>
+          </div>
+          {draftSavedAt ? (
+            <p className="mt-3 text-xs text-taupe-muted">Черновик сохранён: {formatDateTime(draftSavedAt)}</p>
+          ) : null}
+          {showPreview ? (
+            <div className="mt-4 rounded-2xl border border-taupe/12 bg-white/50 p-4 shadow-inner">
+              <p className="text-[10px] uppercase tracking-[0.25em] text-taupe-muted">Превью</p>
+              <p className="mt-2 text-sm text-taupe">{draft.text || 'Текст поста...'}</p>
+              {!!draftTagList.length && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {draftTagList.map((tag) => (
+                    <span
+                      key={tag}
+                      className="rounded-full border border-white/30 bg-white/10 px-2.5 py-1 text-[10px] uppercase tracking-[0.15em] text-taupe-muted"
+                    >
+                      #{tag}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : null}
+        </GlassPanel>
+
+        <div className="space-y-4 md:space-y-5 xl:order-2">
+          {filteredPosts.map((post, idx) => {
+            const author = getSocialUserById(post.authorId)
+            const commentsVisible = !!openComments[post.id]
+            const rootComments = post.comments.filter((c) => !c.parentId)
+            return (
+              <motion.article
+                key={post.id}
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: Math.min(0.08 * idx, 0.35), duration: 0.42 }}
+              >
+                <GlassPanel variant="raspberry" glow className="rounded-[2rem]">
+                  <div className="flex items-start justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setActiveProfileId(post.authorId)}
+                      className="flex items-center gap-3 text-left"
+                    >
+                      <img
+                        src={author?.avatar}
+                        alt={author?.name ?? 'author'}
+                        className="size-11 rounded-2xl border border-white/35 object-cover"
+                      />
+                      <div>
+                        <p className="text-sm font-semibold text-taupe">{author?.name ?? 'Автор'}</p>
+                        <p className="text-xs text-taupe-muted">{relativeTime(post.createdAt)}</p>
+                      </div>
+                    </button>
+                    {post.authorId === ME_USER_ID ? (
+                      <button
+                        type="button"
+                        onClick={() => removeMyPost(post.id)}
+                        className="text-xs text-taupe-muted transition hover:text-taupe"
+                      >
+                        Удалить пост
+                      </button>
+                    ) : null}
+                  </div>
+
+                  <p className="mt-4 text-[15px] leading-[1.65] text-taupe">
+                    {post.text}
+                  </p>
+
+                  <div className={`mt-4 grid gap-2 ${post.photos.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                    {post.photos.map((photo) => (
+                      <motion.img
+                        key={photo}
+                        src={photo}
+                        alt=""
+                        className="h-full max-h-[340px] w-full rounded-3xl border border-white/25 object-cover shadow-[0_20px_36px_rgba(58,6,28,0.24)]"
+                        whileHover={{ scale: 1.02 }}
+                        transition={{ duration: 0.3 }}
+                      />
+                    ))}
+                  </div>
+
+                  {!!post.tags.length && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {post.tags.map((tag) => (
+                        <span
+                          key={`${post.id}-${tag}`}
+                          className="rounded-full border border-white/30 bg-white/12 px-2.5 py-1 text-[10px] uppercase tracking-[0.16em] text-taupe-muted"
+                        >
+                          #{tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="mt-5 flex flex-wrap items-center gap-2">
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.95 }}
+                      onClick={() => toggleLike(post.id)}
+                      className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm transition ${
+                        post.likedByMe
+                          ? 'border-raspberry/40 bg-white/65 text-taupe shadow-sm'
+                          : 'border-taupe/15 bg-white/35 text-taupe-muted hover:bg-white/55'
+                      }`}
+                    >
+                      <motion.span
+                        animate={post.likedByMe ? { scale: [1, 1.17, 1] } : { scale: 1 }}
+                        transition={{ duration: 0.28 }}
+                      >
+                        ❤
+                      </motion.span>
+                      {post.likes}
+                    </motion.button>
+                    <button
+                      type="button"
+                      onClick={() => setOpenComments((prev) => ({ ...prev, [post.id]: !prev[post.id] }))}
+                      className="rounded-full border border-taupe/12 bg-white/45 px-4 py-2 text-sm text-taupe transition hover:bg-white/70"
+                    >
+                      Комментарии ({post.comments.length})
+                    </button>
+                    <span className="text-xs text-taupe-muted">{formatDateTime(post.createdAt)}</span>
+                  </div>
+
+                  <AnimatePresence initial={false}>
+                    {commentsVisible ? (
+                      <motion.div
+                        initial={{ opacity: 0, y: 8, height: 0 }}
+                        animate={{ opacity: 1, y: 0, height: 'auto' }}
+                        exit={{ opacity: 0, y: -4, height: 0 }}
+                        transition={{ duration: 0.25 }}
+                        className="mt-4 overflow-hidden rounded-2xl border border-taupe/12 bg-white/48 p-3 shadow-inner"
+                      >
+                        <div className="space-y-3">
+                          {rootComments.length ? (
+                            rootComments.map((comment) => {
+                              const commentAuthor = getSocialUserById(comment.authorId)
+                              const children = post.comments.filter((c) => c.parentId === comment.id)
+                              return (
+                                <div key={comment.id} className="rounded-xl border border-taupe/10 bg-white/60 p-3">
+                                  <div className="flex items-start gap-2">
+                                    <img
+                                      src={commentAuthor?.avatar}
+                                      alt={commentAuthor?.name ?? 'avatar'}
+                                      className="mt-0.5 size-7 rounded-xl border border-white/30 object-cover"
+                                    />
+                                    <div className="flex-1">
+                                      <p className="text-xs text-taupe-muted">
+                                        <span className="font-semibold text-taupe">{commentAuthor?.name}</span> ·{' '}
+                                        {relativeTime(comment.createdAt)}
+                                      </p>
+                                      <p className="mt-1 text-sm text-taupe">{comment.text}</p>
+                                      <div className="mt-2 flex gap-3 text-xs">
+                                        <button
+                                          type="button"
+                                          onClick={() => setReplyTo((prev) => ({ ...prev, [post.id]: comment.id }))}
+                                          className="text-taupe-muted transition hover:text-taupe"
+                                        >
+                                          Ответить
+                                        </button>
+                                        {comment.authorId === ME_USER_ID ? (
+                                          <button
+                                            type="button"
+                                            onClick={() => removeMyComment(post.id, comment.id)}
+                                            className="text-taupe-muted transition hover:text-taupe"
+                                          >
+                                            Удалить
+                                          </button>
+                                        ) : (
+                                          <button
+                                            type="button"
+                                            onClick={reportComment}
+                                            className="text-taupe-muted transition hover:text-taupe"
+                                          >
+                                            Пожаловаться
+                                          </button>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+                                  {!!children.length && (
+                                    <div className="mt-2 ml-7 space-y-2 border-l border-white/20 pl-3">
+                                      {children.map((child) => {
+                                        const replyAuthor = getSocialUserById(child.authorId)
+                                        return (
+                                          <div key={child.id} className="rounded-lg border border-taupe/8 bg-white/70 p-2">
+                                            <p className="text-xs text-taupe-muted">
+                                              <span className="font-semibold text-taupe">{replyAuthor?.name}</span> ·{' '}
+                                              {relativeTime(child.createdAt)}
+                                            </p>
+                                            <p className="mt-1 text-sm text-taupe">{child.text}</p>
+                                          </div>
+                                        )
+                                      })}
+                                    </div>
+                                  )}
+                                </div>
+                              )
+                            })
+                          ) : (
+                            <p className="text-sm text-taupe-muted">Пока комментариев нет. Станьте первым.</p>
+                          )}
+                        </div>
+                        <div className="mt-3 flex gap-2">
+                          <input
+                            value={commentInputs[post.id] ?? ''}
+                            onChange={(e) => setCommentInputs((prev) => ({ ...prev, [post.id]: e.target.value }))}
+                            placeholder={
+                              replyTo[post.id] ? 'Ответ на комментарий...' : 'Добавьте комментарий...'
+                            }
+                            className="w-full rounded-full border border-taupe/15 bg-white/75 px-4 py-2 text-sm text-ink placeholder:text-taupe-muted/80 outline-none transition focus:border-raspberry/35 focus:bg-white"
+                          />
+                          <Button variant="outline" onClick={() => addComment(post.id)}>
+                            Отправить
+                          </Button>
+                        </div>
+                      </motion.div>
+                    ) : null}
+                  </AnimatePresence>
+                </GlassPanel>
+              </motion.article>
+            )
+          })}
+        </div>
+
+        <div className="space-y-4 md:space-y-5 xl:order-3">
+          <GlassPanel variant="raspberry" className="rounded-[2rem]">
+            <p className="text-xs uppercase tracking-[0.24em] text-taupe-muted">Профиль</p>
+            <div className="mt-3 flex items-start gap-3">
+              <img
+                src={activeProfile.avatar}
+                alt={activeProfile.name}
+                className="size-16 rounded-full border border-white/35 object-cover shadow-[0_8px_20px_rgba(120,67,91,0.25)]"
+              />
+              <div>
+                <p className="font-display text-2xl text-taupe">{activeProfile.name}</p>
+                <p className="text-xs text-taupe-muted">@{activeProfile.id}</p>
+                <p className="mt-1 text-xs text-taupe-muted">
+                  {activeProfile.followers} подписчиков · {activeProfile.following} подписок
+                </p>
+              </div>
+            </div>
+            <p className="mt-3 text-sm text-taupe-muted">{activeProfile.bio}</p>
+            {activeProfile.id !== ME_USER_ID ? (
               <button
-                key={c}
                 type="button"
-                onClick={() => setCat(c)}
-                className={`rounded-full px-4 py-2 text-xs font-medium tracking-wide transition hover:-translate-y-0.5 hover:translate-x-1 ${
-                  cat === c
-                    ? 'border border-[#dfaac3]/70 bg-gradient-to-b from-white/90 via-[#f8e7ef]/68 to-[#f3cede]/62 text-[#604255] shadow-[inset_0_1px_0_rgba(255,255,255,0.94),0_10px_24px_rgba(214,126,166,0.22)]'
-                    : 'border border-white/55 bg-white/25 text-taupe-muted hover:border-[#dfaac3]/65'
+                onClick={() => toggleFollow(activeProfile.id)}
+                className={`mt-3 rounded-full border px-4 py-2 text-xs uppercase tracking-[0.15em] transition ${
+                  following.includes(activeProfile.id)
+                    ? 'border-raspberry/35 bg-white/65 text-taupe shadow-sm'
+                    : 'border-taupe/15 bg-white/35 text-taupe-muted hover:bg-white/55'
                 }`}
               >
-                {c}
+                {following.includes(activeProfile.id) ? 'Вы подписаны' : 'Подписаться'}
               </button>
-            ))}
-          </div>
+            ) : null}
+            <div className="mt-4 grid grid-cols-2 gap-2 text-center">
+              <div className="rounded-2xl border border-white/25 bg-white/10 p-2">
+                <p className="text-[10px] uppercase tracking-[0.2em] text-taupe-muted">Посты</p>
+                <p className="mt-1 font-display text-xl text-taupe">{profilePosts.length}</p>
+              </div>
+              <div className="rounded-2xl border border-white/25 bg-white/10 p-2">
+                <p className="text-[10px] uppercase tracking-[0.2em] text-taupe-muted">Подписок</p>
+                <p className="mt-1 font-display text-xl text-taupe">{activeProfile.following}</p>
+              </div>
+            </div>
+          </GlassPanel>
+
+          <GlassPanel variant="raspberry" className="rounded-[2rem]">
+            <p className="text-xs uppercase tracking-[0.24em] text-taupe-muted">Авторы</p>
+            <div className="mt-3 space-y-2">
+              {SOCIAL_USERS.map((user) => (
+                <div
+                  key={user.id}
+                  className="flex items-center justify-between rounded-2xl border border-white/20 bg-white/10 px-3 py-2"
+                >
+                  <button type="button" onClick={() => setActiveProfileId(user.id)} className="flex items-center gap-2">
+                    <img src={user.avatar} alt={user.name} className="size-8 rounded-xl border border-white/30 object-cover" />
+                    <span className="text-sm text-taupe">{user.name}</span>
+                  </button>
+                  {user.id !== ME_USER_ID ? (
+                    <button
+                      type="button"
+                      onClick={() => toggleFollow(user.id)}
+                      className={`rounded-full border px-3 py-1 text-[10px] uppercase tracking-[0.15em] transition ${
+                        following.includes(user.id)
+                          ? 'border-raspberry/35 bg-white/65 text-taupe shadow-sm'
+                          : 'border-taupe/15 bg-white/35 text-taupe-muted hover:bg-white/55'
+                      }`}
+                    >
+                      {following.includes(user.id) ? 'Подписка' : 'Подписаться'}
+                    </button>
+                  ) : (
+                    <span className="text-[10px] text-taupe-muted">Это вы</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </GlassPanel>
+
+          <GlassPanel variant="raspberry" className="rounded-[2rem]">
+            <p className="text-xs uppercase tracking-[0.24em] text-taupe-muted">Сетка профиля</p>
+            <div className="mt-3 columns-3 gap-2">
+              {profilePosts.flatMap((p) => p.photos).slice(0, 9).map((photo) => (
+                <img
+                  key={photo}
+                  src={photo}
+                  alt=""
+                  className="mb-2 h-auto w-full break-inside-avoid rounded-xl border border-white/25 object-cover"
+                />
+              ))}
+            </div>
+          </GlassPanel>
         </div>
-      </GlassPanel>
-
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {filtered.map((p, i) => (
-          <motion.article key={p.slug} {...fade} transition={{ delay: i * 0.02 }}>
-            <Link to={`/blog/${p.slug}`} className="group block h-full">
-              <GlassPanel className="h-full border-white/45 bg-white/30 transition group-hover:border-neon/40 group-hover:bg-white/45">
-                <p className="text-[10px] uppercase tracking-[0.25em] text-neon">{p.category}</p>
-                <h2 className="mt-2 font-display text-xl tracking-tight text-taupe group-hover:text-neon-strong">
-                  {p.title}
-                </h2>
-                <p className="mt-3 text-sm leading-relaxed text-taupe-muted">{p.excerpt}</p>
-                <p className="mt-4 text-xs text-white/40">
-                  {p.dateIso} · {p.readMin} мин
-                </p>
-              </GlassPanel>
-            </Link>
-          </motion.article>
-        ))}
-      </div>
-
-      {filtered.length === 0 ? (
-        <p className="text-center text-sm text-taupe-muted">Ничего не найдено — сбросьте фильтры.</p>
-      ) : null}
+      </section>
     </div>
   )
 }

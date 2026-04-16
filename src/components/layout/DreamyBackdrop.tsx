@@ -20,17 +20,17 @@ const chrome = [
 export function DreamyBackdrop() {
   return (
     <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden>
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_120%,rgba(255,140,160,0.12),transparent_55%)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_120%,rgba(194,132,157,0.07),transparent_58%)]" />
 
       {bubbles.map((b, i) => (
         <motion.div
           key={`b-${i}`}
-          className="absolute rounded-full border border-white/15 bg-gradient-to-br from-white/14 via-white/5 to-neon/10 shadow-[0_12px_48px_rgba(255,80,120,0.08)] backdrop-blur-md"
+          className="absolute rounded-full border border-white/12 bg-gradient-to-br from-white/12 via-white/4 to-neon/6 shadow-[0_10px_32px_rgba(156,96,122,0.08)] backdrop-blur-md"
           style={{ width: b.size, height: b.size, left: b.x, top: b.y }}
           animate={{
             y: [0, -20, 0, 14, 0],
             x: [0, 10, 0, -8, 0],
-            opacity: [0.25, 0.42, 0.3, 0.38, 0.26],
+            opacity: [0.18, 0.3, 0.22, 0.28, 0.18],
             scale: [1, 1.04, 0.98, 1.02, 1],
           }}
           transition={{ duration: b.duration, repeat: Infinity, ease: 'easeInOut', delay: b.delay }}
@@ -48,8 +48,8 @@ export function DreamyBackdrop() {
       ))}
 
       <motion.div
-        className="absolute inset-x-0 bottom-0 h-[38vh] bg-gradient-to-t from-black/35 via-transparent to-transparent"
-        animate={{ opacity: [0.5, 0.65, 0.5] }}
+        className="absolute inset-x-0 bottom-0 h-[38vh] bg-gradient-to-t from-black/18 via-transparent to-transparent"
+        animate={{ opacity: [0.3, 0.45, 0.3] }}
         transition={{ duration: 10, repeat: Infinity, ease: 'easeInOut' }}
       />
     </div>

@@ -1,7 +1,17 @@
 import { ARCHETYPE_LABELS } from '@/lib/archetypeData'
 import type { QuizAnswers, StyleArchetypeId } from '@/lib/types'
 
-const IDS: StyleArchetypeId[] = [
+type BaseArchetypeId =
+  'SOVEREIGN'
+  | 'ORACLE'
+  | 'MUSE'
+  | 'PATHFINDER'
+  | 'GUARDIAN'
+  | 'ICON'
+  | 'ALCHEMIST'
+  | 'ANCHOR'
+
+const BASE_IDS: BaseArchetypeId[] = [
   'SOVEREIGN',
   'ORACLE',
   'MUSE',
@@ -12,20 +22,47 @@ const IDS: StyleArchetypeId[] = [
   'ANCHOR',
 ]
 
+const ARCHETYPE_IDS = Object.keys(ARCHETYPE_LABELS) as StyleArchetypeId[]
+
+const VARIANT_COUNT = 7
+
+function variantId(base: BaseArchetypeId, n: number): StyleArchetypeId {
+  return `${base}_${n}`
+}
+
+function computeVariantIndex(a: QuizAnswers, base: BaseArchetypeId): number {
+  const raw = [
+    base,
+    a.presence ?? 'x',
+    a.motivation ?? 'x',
+    a.stress ?? 'x',
+    a.material ?? 'x',
+    a.rhythm ?? 'x',
+    a.undertone ?? 'x',
+    a.contrast ?? 'x',
+  ].join(':')
+  let hash = 0
+  for (let i = 0; i < raw.length; i += 1) {
+    hash = (hash * 31 + raw.charCodeAt(i)) % 100000
+  }
+  return (hash % VARIANT_COUNT) + 1
+}
+
 function emptyScores(): Record<StyleArchetypeId, number> {
-  return Object.fromEntries(IDS.map((id) => [id, 0])) as Record<StyleArchetypeId, number>
+  return Object.fromEntries(ARCHETYPE_IDS.map((id) => [id, 0])) as Record<StyleArchetypeId, number>
 }
 
 export function scoreArchetypes(a: QuizAnswers): Record<StyleArchetypeId, number> {
   const s = emptyScores()
-  const add = (id: StyleArchetypeId, w: number) => {
-    s[id] += w
+  const baseScores = Object.fromEntries(BASE_IDS.map((id) => [id, 0])) as Record<BaseArchetypeId, number>
+  const add = (id: BaseArchetypeId, w: number) => {
+    baseScores[id] += w
   }
 
   switch (a.presence) {
     case 'signal':
-      add('ICON', 3)
-      add('SOVEREIGN', 2)
+      add('ICON', 5)
+      add('SOVEREIGN', 3)
       break
     case 'mystery':
       add('ORACLE', 3)
@@ -118,13 +155,25 @@ export function scoreArchetypes(a: QuizAnswers): Record<StyleArchetypeId, number
       break
   }
 
+  for (const base of BASE_IDS) {
+    const primaryVariant = computeVariantIndex(a, base)
+    for (let i = 1; i <= VARIANT_COUNT; i += 1) {
+      const id = variantId(base, i)
+      const isPrimary = i === primaryVariant
+      const baseWeight = baseScores[base] * 10
+      const distance = Math.abs(i - primaryVariant)
+      const spreadPenalty = distance * 2
+      s[id] = Math.max(0, baseWeight - spreadPenalty + (isPrimary ? 6 : 0))
+    }
+  }
+
   return s
 }
 
 export function dominantArchetypes(
   scores: Record<StyleArchetypeId, number>,
 ): [StyleArchetypeId, StyleArchetypeId | null] {
-  const sorted = [...IDS].sort((x, y) => scores[y] - scores[x])
+  const sorted = [...ARCHETYPE_IDS].sort((x, y) => scores[y] - scores[x])
   const top = sorted[0]
   const second = sorted[1]
   if (!second || scores[second] <= 0) return [top, null]

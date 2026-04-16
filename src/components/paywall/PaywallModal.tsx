@@ -19,6 +19,8 @@ type Tier = {
   price: string
   perks: string[]
   highlight?: boolean
+  /** Те же карточки, что у цифровых тарифов, с тёплым акцентом */
+  accent?: boolean
   section: 'digital' | 'vip'
 }
 
@@ -58,23 +60,26 @@ const tiers: Tier[] = [
   {
     id: 'vip_60',
     section: 'vip',
-    name: 'VIP · 1 час',
+    name: '1 час со стилистом',
     price: '12 000 ₽',
     perks: ['Онлайн-разбор с персональным стилистом', 'Фокус на гардеробе и силуэте'],
+    accent: true,
   },
   {
     id: 'vip_150',
     section: 'vip',
-    name: 'VIP · 2,5 часа',
+    name: '2,5 часа',
     price: '24 000 ₽',
     perks: ['Расширенный разбор', 'План обновления гардероба', 'Приоритетные рекомендации'],
+    accent: true,
   },
   {
     id: 'vip_stylist_month',
     section: 'vip',
-    name: 'VIP · месяц',
+    name: 'Месяц сопровождения',
     price: '69 000 ₽',
-    perks: ['Сопровождение стилиста месяц', 'Полная «разбавка» гардероба и образов'],
+    perks: ['Сопровождение стилиста месяц', 'Обновление гардероба и образов'],
+    accent: true,
   },
 ]
 
@@ -90,7 +95,6 @@ export function PaywallModal({ open, onClose, onSelect }: Props) {
       if (user?.id) {
         const ok = await updateProfilePlan(user.id, plan)
         if (ok) await refreshProfile()
-        else console.warn('Не удалось обновить тариф в Supabase (проверьте RLS и сеть)')
       } else {
         setGuestPlan(plan)
       }
@@ -111,7 +115,9 @@ export function PaywallModal({ open, onClose, onSelect }: Props) {
       className={
         t.highlight
           ? 'rounded-[1.75rem] border border-white/50 bg-gradient-to-b from-white/95 via-white/85 to-blush/40 p-5 shadow-[0_24px_60px_rgba(0,0,0,0.2)] backdrop-blur-2xl md:p-6'
-          : 'rounded-[1.75rem] border border-white/20 bg-white/10 p-5 shadow-[0_16px_44px_rgba(0,0,0,0.2)] backdrop-blur-xl md:p-6'
+          : t.accent
+            ? 'rounded-[1.75rem] border border-white/35 bg-white/12 p-5 shadow-[0_16px_44px_rgba(90,60,40,0.14)] ring-1 ring-[#c9a86c]/30 backdrop-blur-xl md:p-6'
+            : 'rounded-[1.75rem] border border-white/20 bg-white/10 p-5 shadow-[0_16px_44px_rgba(0,0,0,0.2)] backdrop-blur-xl md:p-6'
       }
     >
       <p
@@ -167,18 +173,17 @@ export function PaywallModal({ open, onClose, onSelect }: Props) {
             <GlassPanel glow className="p-6 md:p-10">
               <div className="mb-8 flex flex-col gap-2 text-center">
                 <p className="text-xs uppercase tracking-[0.3em] text-accent-rose">Тарифы</p>
-                <h2 className="font-display text-3xl text-taupe md:text-4xl">Цифровой стиль и VIP</h2>
-                <p className="text-sm text-taupe-muted">
-                  Демо-активация без оплаты: план сохраняется в профиле Supabase или локально для гостя.
-                  VIP — живые консультации со стилистом (запись отдельно).
+                <h2 className="font-display text-3xl text-taupe md:text-4xl">Выберите формат</h2>
+                <p className="text-sm leading-relaxed text-taupe-muted">
+                  План сохраняется в вашем профиле. Консультации со стилистом — те же карточки, с тёплой рамкой.
                 </p>
               </div>
 
-              <p className="mb-3 text-xs uppercase tracking-[0.25em] text-taupe/45">Приложение</p>
+              <p className="mb-3 text-xs uppercase tracking-[0.25em] text-taupe/45">В приложении</p>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{digital.map((t) => <TierCard key={t.id} t={t} />)}</div>
 
               <p className="mb-3 mt-10 text-xs uppercase tracking-[0.25em] text-taupe/45">
-                Консультации стилиста
+                Живые консультации
               </p>
               <div className="grid gap-4 md:grid-cols-3">{vip.map((t) => <TierCard key={t.id} t={t} />)}</div>
 

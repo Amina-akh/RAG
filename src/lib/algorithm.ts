@@ -1,4 +1,5 @@
 import { buildArchetypeNarrative, dominantArchetypes, scoreArchetypes } from '@/lib/archetypeEngine'
+import { ARCHETYPE_LABELS } from '@/lib/archetypeData'
 import { KIBBE_STYLE_HINTS, SEASON_PALETTES, SEASON_STYLE_HINTS } from '@/lib/styleData'
 import type {
   EyeTone,
@@ -187,8 +188,8 @@ export function buildStyleMatrix(answers: QuizAnswers): StyleMatrix {
 
   const archTitle =
     archetypeSecondary && archetypeSecondary !== archetypePrimary
-      ? `${archetypePrimary} + ${archetypeSecondary}`
-      : archetypePrimary
+      ? `${ARCHETYPE_LABELS[archetypePrimary]?.title ?? archetypePrimary} + ${ARCHETYPE_LABELS[archetypeSecondary]?.title ?? archetypeSecondary}`
+      : (ARCHETYPE_LABELS[archetypePrimary]?.title ?? archetypePrimary)
 
   return {
     colorType,

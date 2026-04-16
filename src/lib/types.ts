@@ -24,21 +24,13 @@ export type StressMode = 'structure' | 'reach' | 'retreat' | 'improvise'
 export type MaterialMetaphor = 'armor' | 'skin' | 'costume' | 'uniform'
 export type RhythmStyle = 'ritual' | 'pulse' | 'drift' | 'experiment'
 
-export type StyleArchetypeId =
-  | 'SOVEREIGN'
-  | 'ORACLE'
-  | 'MUSE'
-  | 'PATHFINDER'
-  | 'GUARDIAN'
-  | 'ICON'
-  | 'ALCHEMIST'
-  | 'ANCHOR'
+export type StyleArchetypeId = string
 
 export type Season = 'Winter' | 'Summer' | 'Autumn' | 'Spring'
 
 export type KibbeDominant = 'Dramatic' | 'Romantic' | 'Classic' | 'Natural'
 
-/** Тарифы: цифровые + сезон + VIP-консультации (демо-выбор без оплаты) */
+/** Доступные планы подписки и консультаций */
 export type PlanTier =
   | 'starter'
   | 'monthly'
@@ -85,6 +77,12 @@ export interface StyleMatrix {
   archetypeSecondary?: StyleArchetypeId | null
   archetypeScores?: Record<StyleArchetypeId, number>
   archetypeNarrative?: string
+  /** Ядро / метрики (сохраняются вместе с матрицей и в облаке) */
+  coreEnergy?: number
+  coreBalance?: number
+  blogPopularityPct?: number
+  blogWeeklyGrowthPct?: number
+  lastSyncedAt?: string
 }
 
 export interface WildberriesLink {

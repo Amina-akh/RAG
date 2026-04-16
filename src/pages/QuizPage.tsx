@@ -1,9 +1,11 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
+import { DataFlow } from '@/components/ui/DataFlow'
 import { GlassPanel } from '@/components/ui/GlassPanel'
 import { QUIZ_STEPS } from '@/features/quiz/quizConfig'
 import type { QuizAnswers } from '@/lib/types'
+import { useAppStateStore } from '@/store/appStateStore'
 import { TOTAL_STEPS, useQuizStore } from '@/store/quizStore'
 
 export function QuizPage() {
@@ -30,7 +32,7 @@ export function QuizPage() {
     if (isLastStep) {
       const matrix = finish()
       if (!matrix) return
-      // Завершаем анкету и сразу показываем персональную матрицу.
+      useAppStateStore.getState().recalculateBlogMetrics()
       navigate('/results', { replace: true })
       return
     }
@@ -57,15 +59,16 @@ export function QuizPage() {
       <AnimatePresence mode="wait">
         <motion.div
           key={current.key}
-          initial={{ opacity: 0, x: 24 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: -24 }}
-          transition={{ duration: 0.35 }}
+          initial={{ opacity: 0.72, filter: 'blur(10px)', clipPath: 'inset(2% 0% 0% 0% round 20px)' }}
+          animate={{ opacity: 1, filter: 'blur(0px)', clipPath: 'inset(0% 0% 0% 0% round 0px)' }}
+          exit={{ opacity: 0.7, filter: 'blur(10px)', clipPath: 'inset(0% 0% 2% 0% round 20px)' }}
+          transition={{ duration: 0.56, ease: [0.22, 1, 0.36, 1] }}
         >
-          <GlassPanel glow>
-            <p className="text-xs uppercase tracking-[0.3em] text-neon">Анкета</p>
-            <h1 className="mt-3 font-display text-3xl text-taupe">{current.title}</h1>
-            <p className="mt-2 text-sm text-taupe/55">{current.subtitle}</p>
+          <GlassPanel variant="functional" className="relative">
+            <DataFlow className="opacity-55" />
+            <p className="text-xs uppercase tracking-[0.3em] text-[#7a5a69]">Анкета</p>
+            <h1 className="mt-3 font-display text-3xl text-[#2f2530]">{current.title}</h1>
+            <p className="mt-2 text-sm text-[#4b3d47]">{current.subtitle}</p>
 
             <div className="mt-8 grid gap-3 sm:grid-cols-2">
               {current.options.map((opt) => {
@@ -75,17 +78,17 @@ export function QuizPage() {
                     key={opt.value}
                     type="button"
                     onClick={() => onPick(opt.value)}
-                    whileHover={{ scale: 1.012, y: -2, rotateX: -2, rotateY: 2 }}
-                    whileTap={{ scale: 0.988 }}
+                    whileHover={{ filter: 'brightness(1.03)' }}
+                    whileTap={{ filter: 'brightness(0.97)', borderRadius: '1.25rem' }}
                     style={{ transformStyle: 'preserve-3d' }}
                     className={`rounded-2xl border px-4 py-4 text-left backdrop-blur-md transition ${
                       active
-                        ? 'border-[#dfaac3]/70 bg-gradient-to-b from-white/75 via-[#f8e5ee]/58 to-[#f2cadc]/56 text-[#644758] shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_12px_30px_rgba(214,126,166,0.24)]'
-                        : 'border-white/55 bg-gradient-to-b from-white/45 via-[#f9edf3]/28 to-[#f6dce8]/26 text-[#6a4c60] shadow-[inset_0_1px_0_rgba(255,255,255,0.86),0_8px_22px_rgba(214,146,174,0.14)] hover:border-[#dfaac3]/65 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_12px_28px_rgba(214,126,166,0.22)]'
+                        ? 'border-[#c496ae] bg-[linear-gradient(155deg,rgba(193,132,159,0.32),rgba(171,112,140,0.3))] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.46),0_10px_22px_rgba(145,85,110,0.16)]'
+                        : 'border-white/45 bg-white/36 text-[#2f2530] shadow-[inset_0_1px_0_rgba(255,255,255,0.36),0_6px_16px_rgba(145,85,110,0.1)] hover:border-[#d0a8bc] hover:bg-white/46'
                     }`}
                   >
-                    <p className="font-medium text-taupe">{opt.title}</p>
-                    <p className="mt-1 text-xs text-taupe/50">{opt.hint}</p>
+                    <p className="font-medium">{opt.title}</p>
+                    <p className={`mt-1 text-xs ${active ? 'text-white/82' : 'text-[#5f4d59]'}`}>{opt.hint}</p>
                   </motion.button>
                 )
               })}
