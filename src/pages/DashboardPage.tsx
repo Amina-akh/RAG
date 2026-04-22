@@ -37,6 +37,20 @@ export function DashboardPage() {
   )
   const quizRows = summarizeQuizAnswers(answers)
   const currentResult = result ?? history[0]?.result ?? null
+  const currentColorType =
+    currentResult && typeof currentResult.colorType === 'string' ? currentResult.colorType : '—'
+  const currentStyleType =
+    currentResult && typeof currentResult.styleType === 'string' ? currentResult.styleType : '—'
+  const currentPalette =
+    currentResult && Array.isArray(currentResult.palette)
+      ? currentResult.palette.filter((x): x is string => typeof x === 'string')
+      : []
+  const currentPrimaryArchetype = currentResult?.archetypePrimary
+    ? ARCHETYPE_LABELS[currentResult.archetypePrimary]
+    : null
+  const currentSecondaryArchetype = currentResult?.archetypeSecondary
+    ? ARCHETYPE_LABELS[currentResult.archetypeSecondary]
+    : null
 
   useEffect(() => {
     const load = async () => {
@@ -66,7 +80,7 @@ export function DashboardPage() {
     navigate('/results')
   }
 
-  if (loading || (user && !hasHydrated)) {
+  if (loading) {
     return (
       <div className="mx-auto max-w-3xl">
         <StyleShellSkeleton label="Подготавливаем кабинет и локальные данные…" />
@@ -130,22 +144,22 @@ export function DashboardPage() {
           {currentResult ? (
             <>
               <p className="mt-2 font-display text-3xl text-[#2f2530]">
-                {currentResult.colorType} · {currentResult.styleType}
+                {currentColorType} · {currentStyleType}
               </p>
               {currentResult.archetypePrimary ? (
                 <div className="mt-4 rounded-2xl border border-white/60 bg-white/62 px-4 py-3">
                   <p className="text-[10px] uppercase tracking-[0.25em] text-[#7a5f6d]">Архетип</p>
                   <p className="mt-1 font-display text-xl text-[#2f2530]">
-                    {ARCHETYPE_LABELS[currentResult.archetypePrimary].title}
-                    {currentResult.archetypeSecondary
-                      ? ` · ${ARCHETYPE_LABELS[currentResult.archetypeSecondary].title}`
+                    {currentPrimaryArchetype?.title ?? 'Индивидуальный профиль'}
+                    {currentResult.archetypeSecondary && currentSecondaryArchetype
+                      ? ` · ${currentSecondaryArchetype.title}`
                       : ''}
                   </p>
                   <p className="mt-2 text-sm text-[#4f424c]">{currentResult.archetypeNarrative}</p>
                 </div>
               ) : null}
               <div className="mt-4 flex flex-wrap gap-2">
-                {currentResult.palette.map((hex) => (
+                {currentPalette.map((hex) => (
                   <span
                     key={hex}
                     className="size-8 rounded-xl border border-white/45"
@@ -233,9 +247,10 @@ export function DashboardPage() {
                   className="flex w-full items-center justify-between rounded-2xl border border-white/60 bg-gradient-to-b from-white/55 via-[#f8e7ef]/36 to-[#f3cede]/34 px-4 py-3 text-left text-[#63495a] backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_8px_24px_rgba(214,146,174,0.16)] transition hover:-translate-y-0.5 hover:translate-x-1 hover:border-[#dfaac3]/65 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_14px_30px_rgba(214,126,166,0.24)]"
                 >
                   <span>
-                    {h.result.colorType} · {h.result.styleType}
+                    {typeof h.result?.colorType === 'string' ? h.result.colorType : '—'} ·{' '}
+                    {typeof h.result?.styleType === 'string' ? h.result.styleType : '—'}
                     {h.result.archetypePrimary
-                      ? ` · ${ARCHETYPE_LABELS[h.result.archetypePrimary].title}`
+                      ? ` · ${ARCHETYPE_LABELS[h.result.archetypePrimary]?.title ?? 'Индивидуальный профиль'}`
                       : ''}
                   </span>
                   <span className="text-xs text-[#84667a]">

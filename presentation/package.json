@@ -1,0 +1,13 @@
+{
+  "name": "silhouette-presentation-pdf",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "qr": "node generate-qr.mjs",
+    "pdf": "node generate-qr.mjs && node print-to-pdf.mjs"
+  },
+  "devDependencies": {
+    "puppeteer": "^24.15.0",
+    "qrcode": "^1.5.4"
+  }
+}

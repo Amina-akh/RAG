@@ -20,8 +20,6 @@ function clampPct(n: number) {
   return Math.min(100, Math.max(0, n))
 }
 
-export { blogPopularityMood }
-
 export function BlogPopularityWidget({ className, showHeader = true }: Props) {
   const posts = useBlogFeedStore((s) => s.posts)
   const hasMatrix = useQuizStore((s) => Boolean(s.result))

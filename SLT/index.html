@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Идеальный силуэт — Инвесторская презентация</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#f6eef2;
+      --bg2:#fff8fb;
+      --ink:#45323c;
+      --muted:#826572;
+      --rose:#b76b84;
+      --rose2:#cf8ea6;
+      --lilac:#b2a0be;
+      --line:rgba(70,51,61,.12);
+      --card:rgba(255,255,255,.66);
+      --shadow:0 22px 60px rgba(70,51,61,.14);
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(1200px 700px at 20% -10%, #fff, var(--bg));color:var(--ink);font-family:Manrope,system-ui,sans-serif}
+    .deck{height:100%;display:grid;place-items:center;padding:16px}
+    .slide{display:none;width:min(1180px,100%);aspect-ratio:16/9;border-radius:24px;position:relative;overflow:hidden;border:1px solid var(--line);background:linear-gradient(145deg,var(--bg2),#efe5ea 62%,#eadde4);box-shadow:var(--shadow)}
+    .slide.active{display:flex;align-items:stretch}
+    .slide::before{content:"";position:absolute;inset:-40% auto auto -25%;width:60%;height:130%;background:radial-gradient(circle at 60% 50%, rgba(183,107,132,.22), transparent 65%)}
+    .slide::after{content:"";position:absolute;inset:auto -20% -35% auto;width:55%;height:100%;background:radial-gradient(circle at 40% 45%, rgba(178,160,190,.24), transparent 70%)}
+    .wrap{position:relative;z-index:2;width:100%;padding:42px 52px;display:flex;flex-direction:column;gap:12px}
+    .kicker{margin:0;font-size:11px;letter-spacing:.25em;text-transform:uppercase;color:var(--muted)}
+    h1,h2{font-family:'Cormorant Garamond',serif;margin:0;line-height:1.05;letter-spacing:-.02em}
+    h1{font-size:58px}
+    h2{font-size:40px}
+    p{margin:0;color:#4c3843}
+    .sub{font-size:19px;max-width:860px}
+    .chips{display:flex;gap:8px;flex-wrap:wrap}
+    .chip{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;padding:7px 11px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.72)}
+    .chip.accent{background:rgba(183,107,132,.18);border-color:rgba(183,107,132,.35);color:#6f4152}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+    .card h3{margin:0 0 6px;font-size:16px}
+    .card p{font-size:13px;color:#5f4a55}
+    ul{margin:0;padding:0;list-style:none;display:grid;gap:7px}
+    li{position:relative;padding-left:15px;font-size:14px;color:#513d47}
+    li::before{content:"";position:absolute;left:0;top:.52em;width:6px;height:6px;border-radius:99px;background:linear-gradient(130deg,var(--rose),var(--lilac))}
+    .stats{display:flex;gap:26px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--line)}
+    .stat b{display:block;font-size:30px;font-family:'Cormorant Garamond',serif}
+    .stat span{font-size:12px;color:var(--muted)}
+    .shots{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+    .shots figure{margin:0;background:rgba(255,255,255,.55);border:1px solid var(--line);border-radius:14px;padding:8px}
+    .shots img{width:100%;height:285px;object-fit:contain;object-position:center;background:#f5edf1;border-radius:10px;border:1px solid var(--line)}
+    .shots figcaption{margin-top:6px;font-size:12px;color:var(--muted);text-align:center}
+    .table{width:100%;border-collapse:separate;border-spacing:0 8px}
+    .table th{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#755666;padding:7px 8px;text-align:left}
+    .table td{font-size:13px;color:#4f3b46;padding:9px 8px;background:rgba(255,255,255,.68)}
+    .table tr td:first-child{border-top-left-radius:10px;border-bottom-left-radius:10px}
+    .table tr td:last-child{border-top-right-radius:10px;border-bottom-right-radius:10px}
+    .small{font-size:12px;color:var(--muted)}
+    .team{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .qr{display:grid;grid-template-columns:170px 1fr;gap:16px;align-items:center}
+    .qr img{width:160px;height:160px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px}
+    .link{font-weight:700;word-break:break-all;color:#3e2f37}
+    .controls{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;display:flex;gap:10px;align-items:center;padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.85);z-index:12;font-size:12px;color:var(--muted)}
+    .controls button{border:0;border-radius:999px;padding:6px 12px;cursor:pointer;background:#493540;color:#fff;font-weight:700}
+    .hit{position:fixed;top:0;bottom:0;width:15vw;max-width:140px;z-index:10}.hit.prev{left:0}.hit.next{right:0}
+
+    .animate{opacity:0;transform:translateY(16px) scale(.98);transition:opacity .6s ease, transform .6s cubic-bezier(.2,.7,.2,1)}
+    .slide.active .animate{opacity:1;transform:none}
+    .delay1{transition-delay:.08s}.delay2{transition-delay:.16s}.delay3{transition-delay:.24s}.delay4{transition-delay:.32s}
+
+    @media (max-width:980px){.grid2,.grid3,.shots,.team,.qr{grid-template-columns:1fr}.shots img{height:220px}}
+    @media print{
+      @page{size:A4 landscape;margin:8mm}
+      html,body{height:auto;overflow:visible;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      .controls,.hit{display:none!important}
+      .deck{display:block;padding:0}
+      .slide{display:flex!important;aspect-ratio:auto;min-height:calc(100vh - 16mm);width:100%;max-width:none;border-radius:10px;page-break-after:always;break-after:page;box-shadow:none}
+      .slide:last-of-type{page-break-after:auto}
+      .animate{opacity:1!important;transform:none!important}
+    }
+  </style>
+</head>
+<body>
+  <div class="hit prev" id="hitPrev"></div><div class="hit next" id="hitNext"></div>
+  <main class="deck">
+    <section class="slide active"><div class="wrap">
+      <div class="chips animate"><span class="chip accent">Стартап</span><span class="chip">FashionTech</span><span class="chip">B2C</span><span class="chip">Продажи и услуги</span></div>
+      <p class="kicker animate delay1">Идеальный силуэт · Investor Pitch</p>
+      <h1 class="animate delay2">Персональный стиль-движок,<br/>который превращает интерес в покупку</h1>
+      <p class="sub animate delay3">Идеальный силуэт за несколько минут формирует персональный стиль-профиль и помогает перейти к практическому действию: подбору вещей, контенту и повторным сессиям.</p>
+      <div class="stats animate delay4"><div class="stat"><b>12</b><span>шагов анкеты</span></div><div class="stat"><b>50+</b><span>архетипов и сочетаний</span></div><div class="stat"><b>3</b><span>тарифа монетизации</span></div><div class="stat"><b>MVP</b><span>готов к масштабированию</span></div></div>
+    </div></section>
+
+    <section class="slide"><div class="wrap">
+      <p class="kicker animate">Проблема рынка</p><h2 class="animate delay1">Люди хотят выглядеть лучше, но теряются в выборе</h2>
+      <div class="grid2">
+        <div class="card animate delay2"><h3>Ключевые боли аудитории</h3><ul>
+          <li>Слишком много разрозненных советов о стиле, мало конкретики под себя.</li>
+          <li>Сложно связать теорию (цветотип/линии) с реальными покупками.</li>
+          <li>Консультации стилиста дорогие и плохо масштабируются.</li>
+          <li>Маркетплейсы показывают «много», но не «подходит именно мне».</li>
+        </ul></div>
+        <div class="card animate delay3"><h3>Как мы это решаем</h3><ul>
+          <li>Персональный профиль на основе анкеты + алгоритма.</li>
+          <li>Понятная визуальная матрица: цвет, силуэт, характер образа.</li>
+          <li>Сразу рекомендации и сценарии выбора вещей.</li>
+          <li>Единый цифровой путь: интерес → решение → действие → возврат.</li>
+        </ul></div>
+      </div>
+    </div></section>
+
+    <section class="slide"><div class="wrap">
+      <p class="kicker animate">Продукт</p><h2 class="animate delay1">Интерфейс продукта (без обрезки изображений)</h2>
+      <p class="small animate delay2">Слайды используют ваши исходные скриншоты в режиме <code>contain</code>, поэтому весь кадр отображается полностью.</p>
+      <div class="shots">
+        <figure class="animate delay2"><img src="01-main-hero.png" alt="Главный экран"/><figcaption>Главный экран: ценность и вход в воронку</figcaption></figure>
+        <figure class="animate delay3"><img src="02-blog-social.png" alt="Блог"/><figcaption>Контент и социальное доверие: блог и вовлечение</figcaption></figure>
+        <figure class="animate delay4"><img src="03-hero-gallery.png" alt="Продолжение"/><figcaption>Продолжение главной: визуальная витрина продукта</figcaption></figure>
+      </div>
+    </div></section>
+
+    <section class="slide"><div class="wrap">
+      <p class="kicker animate">Ценность для инвестора</p><h2 class="animate delay1">Почему модель потенциально прибыльная</h2>
+      <div class="grid3">
+        <div class="card animate delay2"><h3>Подписочная база</h3><p>Повторяемая выручка от Pro/Premium, наращивание LTV через сохранение профиля и истории.</p></div>
+        <div class="card animate delay2"><h3>Контент-машина</h3><p>Блог и UGC повышают долю органического трафика и уменьшают стоимость привлечения.</p></div>
+        <div class="card animate delay2"><h3>Партнерский доход</h3><p>Переходы и партнёрские размещения в fashion/e-com добавляют non-subscription revenue.</p></div>
+        <div class="card animate delay3"><h3>Высокая частота кейсов</h3><p>Сезонность, события, смена гардероба — естественные причины для возврата пользователей.</p></div>
+        <div class="card animate delay3"><h3>Низкая себестоимость масштаба</h3><p>Цифровой продукт масштабируется без пропорционального роста операционных затрат.</p></div>
+        <div class="card animate delay3"><h3>B2B-расширение</h3><p>White-label для школ стиля, салонов и fashion-брендов как второй этап роста.</p></div>
+      </div>
+    </div></section>
+
+    <section class="slide"><div class="wrap">
+      <p class="kicker animate">Финмодель (рабочие сценарии)</p><h2 class="animate delay1">Помесячная экономика</h2>
+      <table class="table animate delay2">
+        <thead><tr><th>Показатель</th><th>Консервативный</th><th>Базовый</th><th>Агрессивный рост</th></tr></thead>
+        <tbody>
+          <tr><td>MAU</td><td>3 000</td><td>10 000</td><td>30 000</td></tr>
+          <tr><td>Конверсия в оплату</td><td>2.5%</td><td>4.0%</td><td>6.0%</td></tr>
+          <tr><td>Платящих пользователей</td><td>75</td><td>400</td><td>1 800</td></tr>
+          <tr><td>ARPPU, ₽/мес</td><td>590</td><td>790</td><td>990</td></tr>
+          <tr><td>Подписочная выручка, ₽/мес</td><td>44 250</td><td>316 000</td><td>1 782 000</td></tr>
+          <tr><td>Партнёрская/рекламная выручка, ₽/мес</td><td>12 000</td><td>85 000</td><td>410 000</td></tr>
+          <tr><td><b>Итого выручка, ₽/мес</b></td><td><b>56 250</b></td><td><b>401 000</b></td><td><b>2 192 000</b></td></tr>
+        </tbody>
+      </table>
+      <p class="small animate delay3">Оценка для питча: без учёта грантов и B2B-контрактов. Для следующих раундов: детализация затрат (CAC, COGS, payroll, growth spend).</p>
+    </div></section>
+
+    <section class="slide"><div class="wrap">
+      <p class="kicker animate">Go-to-market</p><h2 class="animate delay1">Как досконально продвигать продукт</h2>
+      <div class="grid2">
+        <div class="card animate delay2"><h3>Каналы и механики</h3><ul>
+          <li>Контент-маркетинг: SEO-кластеры (цветотип, капсула, архетип, подбор по фигуре).</li>
+          <li>Короткие видео: Reels/TikTok/Shorts с кейсами «до/после» и CTA на квиз.</li>
+          <li>Партнёрства с micro/mid инфлюенсерами в beauty/fashion сегменте.</li>
+          <li>Реферальная программа и бонусы за приглашения.</li>
+          <li>Email/мессенджер-цепочки для реактивации и upsell на Premium.</li>
+        </ul></div>
+        <div class="card animate delay3"><h3>Метрики управления ростом</h3><ul>
+          <li>CAC ≤ 350 ₽ в базовой модели, payback до 3 месяцев.</li>
+          <li>LTV/CAC ≥ 3 в базе и ≥ 4.5 в ростовом сценарии.</li>
+          <li>Retention D30 не ниже 18%, целевой 24%.</li>
+          <li>CR onboarding→quiz completion: цель 55%+.</li>
+          <li>Органика: доля 40%+ от новых пользователей.</li>
+        </ul></div>
+      </div>
+    </div></section>
+
+    <section class="slide"><div class="wrap">
+      <p class="kicker animate">Команда проекта</p><h2 class="animate delay1">Кто реализует «Идеальный силуэт»</h2>
+      <div class="team">
+        <div class="card animate delay2"><h3>Организация</h3><p><b>Кластер:</b> инициативы в сфере продаж и услуг</p><p><b>Команда:</b> Нефритовый цветок</p><p class="small">Роль команды: продукт, маркетинг, контент, пилоты, рост.</p></div>
+        <div class="card animate delay3"><h3>Создатели</h3><p><b>Рагимат Ахмедова</b><br/>Московская область, г. Люберцы<br/>МОУ «Лингвистическая школа»</p><p><b>Кира Балакина</b><br/>Московская область, г. Чехов<br/>МБОУ Гимназия</p></div>
+      </div>
+      <div class="card animate delay4"><h3>Запрос к инвестору/партнёру</h3><p>Инвестиции в growth, продуктовую аналитику и коммерческие интеграции; пилоты с e-com и fashion-брендами; экспертная поддержка по масштабированию.</p></div>
+    </div></section>
+
+    <section class="slide"><div class="wrap">
+      <p class="kicker animate">Демо</p><h2 class="animate delay1">QR-переход в приложение</h2>
+      <div class="card qr animate delay2"><img src="qr-app.png" alt="QR-код"/><div><p>Сканируйте QR или откройте ссылку:</p><p class="link">https://idst-uydl.vercel.app/</p><p class="small">Сайт продукта: [Идеальный силуэт].</p></div></div>
+      <p class="small animate delay3">Источник продукта для актуальной стилистики и текста: <a href="https://idst-uydl.vercel.app/">https://idst-uydl.vercel.app/</a></p>
+    </div></section>
+  </main>
+  <div class="controls"><button id="prev">Назад</button><span id="pg">1 / 8</span><button id="next">Вперёд</button><span>· ← →</span></div>
+  <script>
+    (function(){
+      var slides=[].slice.call(document.querySelectorAll('.slide')); var i=0;
+      function show(n){i=Math.max(0,Math.min(slides.length-1,n));slides.forEach(function(s,idx){s.classList.toggle('active', idx===i)});document.getElementById('pg').textContent=(i+1)+' / '+slides.length;}
+      function next(){show(i+1)} function prev(){show(i-1)}
+      document.getElementById('next').addEventListener('click',next);
+      document.getElementById('prev').addEventListener('click',prev);
+      document.getElementById('hitNext').addEventListener('click',next);
+      document.getElementById('hitPrev').addEventListener('click',prev);
+      document.addEventListener('keydown',function(e){if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown'){e.preventDefault();next()}else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();prev()}});
+      show(0);
+    })();
+  </script>
+</body>
+</html>

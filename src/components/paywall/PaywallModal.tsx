@@ -40,7 +40,7 @@ const tiers: Tier[] = [
     section: 'digital',
     name: 'Подписка',
     price: '690 ₽ / мес',
-    perks: ['Больше образов и ссылок на месяц', 'Расширенные рекомендации по матрице'],
+    perks: ['Больше образов и ссылок на месяц', 'Расширенные рекомендации по матрице', 'Загрузка фото для разбора'],
     highlight: true,
   },
   {
@@ -48,21 +48,21 @@ const tiers: Tier[] = [
     section: 'digital',
     name: 'Сезон',
     price: '4 900 ₽',
-    perks: ['Капсула на сезон', 'Дополнительные сценарии и больше ссылок'],
+    perks: ['Капсула на сезон', 'Дополнительные сценарии и больше ссылок', 'Загрузка фото для разбора'],
   },
   {
     id: 'full_breakdown',
     section: 'digital',
     name: 'Полный разбор',
     price: '9 900 ₽',
-    perks: ['Глубокая матрица', 'Максимум динамических ссылок в приложении'],
+    perks: ['Глубокая матрица', 'Максимум динамических ссылок в приложении', 'Загрузка фото для разбора'],
   },
   {
     id: 'vip_60',
     section: 'vip',
     name: '1 час со стилистом',
     price: '12 000 ₽',
-    perks: ['Онлайн-разбор с персональным стилистом', 'Фокус на гардеробе и силуэте'],
+    perks: ['Онлайн-разбор с персональным стилистом', 'Фокус на гардеробе и силуэте', 'Загрузка фото для разбора'],
     accent: true,
   },
   {
@@ -70,7 +70,7 @@ const tiers: Tier[] = [
     section: 'vip',
     name: '2,5 часа',
     price: '24 000 ₽',
-    perks: ['Расширенный разбор', 'План обновления гардероба', 'Приоритетные рекомендации'],
+    perks: ['Расширенный разбор', 'План обновления гардероба', 'Приоритетные рекомендации', 'Загрузка фото для разбора'],
     accent: true,
   },
   {
@@ -78,10 +78,38 @@ const tiers: Tier[] = [
     section: 'vip',
     name: 'Месяц сопровождения',
     price: '69 000 ₽',
-    perks: ['Сопровождение стилиста месяц', 'Обновление гардероба и образов'],
+    perks: ['Сопровождение стилиста месяц', 'Обновление гардероба и образов', 'Загрузка фото для разбора'],
     accent: true,
   },
 ]
+
+const TELEGRAM_USERNAME = 'raika_akh'
+
+function planTelegramMessage(plan: Tier): string {
+  const photoChecklist =
+    '\n\nДля платного тарифа прикрепляю фото:\n- лицо без макияжа (дневной свет)\n- фото в полный рост\n- фото в профиль\n- фото со спины\n- 2-3 фото в обычных образах'
+  switch (plan.id) {
+    case 'monthly':
+      return `Здравствуйте! Хочу оплатить тариф "${plan.name}" (${plan.price}).${photoChecklist}`
+    case 'season_pack':
+      return `Здравствуйте! Хочу оплатить тариф "${plan.name}" (${plan.price}) и получить капсулу на сезон.${photoChecklist}`
+    case 'full_breakdown':
+      return `Здравствуйте! Хочу оплатить тариф "${plan.name}" (${plan.price}) для глубокого разбора.${photoChecklist}`
+    case 'vip_60':
+      return `Здравствуйте! Хочу оплатить консультацию "${plan.name}" (${plan.price}).${photoChecklist}`
+    case 'vip_150':
+      return `Здравствуйте! Хочу оплатить консультацию "${plan.name}" (${plan.price}).${photoChecklist}`
+    case 'vip_stylist_month':
+      return `Здравствуйте! Хочу оплатить тариф "${plan.name}" (${plan.price}) с сопровождением стилиста.${photoChecklist}`
+    default:
+      return `Здравствуйте! Хочу выбрать тариф "${plan.name}" (${plan.price}).`
+  }
+}
+
+function telegramPaymentLink(plan: Tier): string {
+  const text = encodeURIComponent(planTelegramMessage(plan))
+  return `https://t.me/${TELEGRAM_USERNAME}?text=${text}`
+}
 
 export function PaywallModal({ open, onClose, onSelect }: Props) {
   const user = useAuthStore((s) => s.user)
@@ -92,6 +120,11 @@ export function PaywallModal({ open, onClose, onSelect }: Props) {
   const pick = async (plan: PlanTier) => {
     setPicking(plan)
     try {
+      const selected = tiers.find((t) => t.id === plan)
+      if (selected && selected.id !== 'starter') {
+        const tgUrl = telegramPaymentLink(selected)
+        window.open(tgUrl, '_blank', 'noopener,noreferrer')
+      }
       if (user?.id) {
         const ok = await updateProfilePlan(user.id, plan)
         if (ok) await refreshProfile()
@@ -176,6 +209,12 @@ export function PaywallModal({ open, onClose, onSelect }: Props) {
                 <h2 className="font-display text-3xl text-taupe md:text-4xl">Выберите формат</h2>
                 <p className="text-sm leading-relaxed text-taupe-muted">
                   План сохраняется в вашем профиле. Консультации со стилистом — те же карточки, с тёплой рамкой.
+                </p>
+                <p className="text-xs leading-relaxed text-[#6d5563]">
+                  При выборе платного тарифа откроется Telegram @{TELEGRAM_USERNAME} с готовым сообщением для оплаты.
+                  <br />
+                  Для платных тарифов нужно прикрепить фото: лицо без макияжа (дневной свет), полный рост, профиль,
+                  со спины и 2-3 фото в обычных образах.
                 </p>
               </div>
 

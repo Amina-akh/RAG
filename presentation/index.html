@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Silhouette — питч для инвесторов и партнёров</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Manrope:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #f6f0f2;
+        --bg-slide: linear-gradient(145deg, #fdf8fa 0%, #efe6ea 48%, #e8dce2 100%);
+        --text: #46333d;
+        --muted: #826572;
+        --accent: #b76b84;
+        --accent-soft: rgba(183, 107, 132, 0.18);
+        --border: rgba(70, 51, 61, 0.1);
+        --shadow: 0 24px 60px rgba(70, 51, 61, 0.12);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: var(--bg);
+        color: var(--text);
+        font-family: 'Manrope', system-ui, sans-serif;
+        font-size: clamp(14px, 1.25vw, 17px);
+        line-height: 1.5;
+        overflow: hidden;
+      }
+
+      .deck {
+        height: 100%;
+        display: grid;
+        place-items: center;
+        padding: clamp(12px, 3vw, 32px);
+      }
+
+      .slide {
+        display: none;
+        width: min(1080px, 100%);
+        aspect-ratio: 16 / 9;
+        background: var(--bg-slide);
+        border-radius: 20px;
+        box-shadow: var(--shadow);
+        border: 1px solid var(--border);
+        padding: clamp(22px, 3.5vw, 44px) clamp(26px, 4vw, 56px);
+        position: relative;
+        overflow: hidden;
+      }
+
+      .slide::before {
+        content: '';
+        position: absolute;
+        inset: -40% -20% auto auto;
+        width: 55%;
+        height: 85%;
+        background: radial-gradient(circle at 30% 30%, var(--accent-soft), transparent 65%);
+        pointer-events: none;
+      }
+
+      .slide.active {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        animation: enter 0.45s ease-out;
+      }
+
+      @keyframes enter {
+        from {
+          opacity: 0;
+          transform: translateY(12px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .slide-inner {
+        position: relative;
+        z-index: 1;
+        width: 100%;
+      }
+
+      .slide--top .slide-inner {
+        align-self: flex-start;
+        padding-top: 0.25rem;
+      }
+
+      .kicker {
+        font-size: 0.68rem;
+        letter-spacing: 0.26em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin: 0 0 0.5rem;
+      }
+
+      .badges {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+        margin-bottom: 0.75rem;
+      }
+
+      .badge {
+        font-size: 0.62rem;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        padding: 0.35rem 0.65rem;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.65);
+        border: 1px solid var(--border);
+        color: var(--text);
+      }
+
+      .badge--accent {
+        background: rgba(183, 107, 132, 0.2);
+        border-color: rgba(183, 107, 132, 0.35);
+        color: #5c3542;
+      }
+
+      h1 {
+        font-family: 'Cormorant Garamond', Georgia, serif;
+        font-weight: 600;
+        font-size: clamp(1.85rem, 3.6vw, 2.85rem);
+        line-height: 1.06;
+        margin: 0 0 0.65rem;
+        letter-spacing: -0.02em;
+      }
+
+      h2 {
+        font-family: 'Cormorant Garamond', Georgia, serif;
+        font-weight: 600;
+        font-size: clamp(1.35rem, 2.5vw, 2rem);
+        margin: 0 0 0.85rem;
+        letter-spacing: -0.02em;
+      }
+
+      p {
+        margin: 0 0 0.65rem;
+        max-width: 42em;
+        color: #4a3540;
+        font-size: 0.92rem;
+      }
+
+      ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 0.5rem;
+      }
+
+      li {
+        padding-left: 1.2rem;
+        position: relative;
+        color: #4a3540;
+        font-size: 0.88rem;
+      }
+
+      li::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0.52em;
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: var(--accent);
+        opacity: 0.85;
+      }
+
+      .grid-2 {
+        display: grid;
+        gap: 0.75rem 1.25rem;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        margin-top: 0.35rem;
+      }
+
+      .grid-3 {
+        display: grid;
+        gap: 0.65rem;
+        grid-template-columns: repeat(3, 1fr);
+      }
+
+      @media (max-width: 900px) {
+        .grid-3 {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .card {
+        background: rgba(255, 255, 255, 0.55);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 0.75rem 0.9rem;
+      }
+
+      .card h3 {
+        font-size: 0.82rem;
+        font-weight: 700;
+        margin: 0 0 0.3rem;
+        color: var(--text);
+      }
+
+      .card p {
+        font-size: 0.78rem;
+        margin: 0;
+        color: var(--muted);
+        max-width: none;
+      }
+
+      .footnote {
+        margin-top: 0.85rem;
+        font-size: 0.72rem;
+        color: var(--muted);
+      }
+
+      .stat-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1.25rem 2rem;
+        margin-top: 0.75rem;
+        padding-top: 0.75rem;
+        border-top: 1px solid var(--border);
+      }
+
+      .stat-row div strong {
+        font-family: 'Cormorant Garamond', serif;
+        font-size: 1.35rem;
+        display: block;
+        color: var(--text);
+      }
+
+      .stat-row div span {
+        font-size: 0.72rem;
+        color: var(--muted);
+      }
+
+      .two-col {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1.25rem;
+        align-items: start;
+      }
+
+      @media (max-width: 820px) {
+        .two-col {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .shots {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.75rem 1rem;
+        margin-top: 0.5rem;
+      }
+
+      .shots figure {
+        margin: 0;
+        text-align: center;
+        max-width: 140px;
+      }
+
+      .shots img {
+        width: 100%;
+        height: auto;
+        border-radius: 16px;
+        box-shadow: 0 12px 32px rgba(70, 51, 61, 0.15);
+        border: 1px solid var(--border);
+        display: block;
+      }
+
+      .shots figcaption {
+        margin-top: 0.35rem;
+        font-size: 0.68rem;
+        color: var(--muted);
+        letter-spacing: 0.04em;
+      }
+
+      .bmc-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.5rem;
+        margin-top: 0.35rem;
+      }
+
+      .bmc-cell {
+        background: rgba(255, 255, 255, 0.58);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 0.5rem 0.6rem;
+      }
+
+      .bmc-cell h4 {
+        margin: 0 0 0.25rem;
+        font-size: 0.58rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      .bmc-cell p {
+        margin: 0;
+        font-size: 0.72rem;
+        max-width: none;
+        line-height: 1.35;
+      }
+
+      .qr-panel {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 1.25rem 1.75rem;
+        margin-top: 0.75rem;
+        padding: 1rem 1.25rem;
+        background: rgba(255, 255, 255, 0.6);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+      }
+
+      .qr-panel img {
+        width: 132px;
+        height: 132px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: #fff;
+      }
+
+      .qr-panel .url-line {
+        font-size: 0.95rem;
+        font-weight: 600;
+        word-break: break-all;
+        color: var(--text);
+      }
+
+      .controls {
+        position: fixed;
+        bottom: clamp(12px, 2.5vw, 24px);
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 8px 14px;
+        background: rgba(255, 255, 255, 0.85);
+        backdrop-filter: blur(10px);
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        box-shadow: 0 8px 28px rgba(70, 51, 61, 0.08);
+        font-size: 0.75rem;
+        color: var(--muted);
+        z-index: 10;
+      }
+
+      .controls button {
+        font: inherit;
+        cursor: pointer;
+        border: none;
+        background: var(--text);
+        color: #fdf8fa;
+        padding: 0.45rem 0.9rem;
+        border-radius: 999px;
+      }
+
+      .controls button:hover {
+        opacity: 0.92;
+      }
+
+      .progress {
+        min-width: 80px;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .hint {
+        display: none;
+      }
+
+      @media (min-width: 640px) {
+        .hint {
+          display: inline;
+        }
+      }
+
+      .nav-hit {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        width: 18vw;
+        max-width: 140px;
+        z-index: 5;
+        cursor: pointer;
+      }
+
+      .nav-hit.prev {
+        left: 0;
+      }
+
+      .nav-hit.next {
+        right: 0;
+      }
+
+      @media print {
+        @page {
+          size: A4 landscape;
+          margin: 10mm;
+        }
+
+        html,
+        body {
+          height: auto;
+          overflow: visible;
+          background: #fff;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+
+        .controls,
+        .nav-hit {
+          display: none !important;
+        }
+
+        .deck {
+          display: block;
+          height: auto;
+          padding: 0;
+        }
+
+        .slide {
+          display: flex !important;
+          flex-direction: column;
+          justify-content: center;
+          width: 100%;
+          max-width: none;
+          min-height: calc(100vh - 20mm);
+          aspect-ratio: unset;
+          border-radius: 12px;
+          page-break-after: always;
+          break-after: page;
+          animation: none !important;
+          box-shadow: none;
+        }
+
+        .slide:last-of-type {
+          page-break-after: auto;
+        }
+      }
+    </style>
+  </head>
+  <!-- Замените URL на продакшен (или PWA): QR и текст подтянутся при npm run pdf после правки -->
+  <body data-public-url="https://silhouette.app">
+    <div class="nav-hit prev" id="hitPrev" aria-label="Предыдущий слайд"></div>
+    <div class="nav-hit next" id="hitNext" aria-label="Следующий слайд"></div>
+
+    <div class="deck" id="deck">
+      <!-- 1 -->
+      <section class="slide active slide--top" data-slide="0">
+        <div class="slide-inner">
+          <div class="badges">
+            <span class="badge badge--accent">Стартап</span>
+            <span class="badge">FashionTech</span>
+            <span class="badge">B2C</span>
+            <span class="badge">MVP</span>
+          </div>
+          <p class="kicker" style="margin-bottom: 0.35rem">Идеальный силуэт · Silhouette</p>
+          <h1>Цифровой стилист с алгоритмом и покупкой в один тап</h1>
+          <p style="font-size: 0.98rem; max-width: 36em">
+            Мы превращаем анкету из 12 шагов в персональную матрицу стиля (сезон, типаж, архетип) и готовые ссылки на
+            Wildberries — чтобы пользователь не «гуглил образ», а сразу действовал.
+          </p>
+          <div class="stat-row">
+            <div><strong>50+</strong><span>архетипов в логике продукта</span></div>
+            <div><strong>12</strong><span>шагов анкеты</span></div>
+            <div><strong>WB</strong><span>партнёрский канал выдачи</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2 -->
+      <section class="slide slide--top" data-slide="1">
+        <div class="slide-inner">
+          <p class="kicker">Зачем мы существуем</p>
+          <h2>Боль рынка</h2>
+          <div class="two-col">
+            <ul>
+              <li><strong>Перегруз информацией</strong> — десятки тестов и «советов из TikTok» без связной системы.</li>
+              <li><strong>Стильист дорого и не масштабируется</strong> — очередь, барьер цены, нет истории в кармане.</li>
+              <li><strong>Разрыв «понял себя» → «купил»</strong> — даже с классным результатом сложно быстро найти вещи.</li>
+            </ul>
+            <ul>
+              <li><strong>Низкое доверие к «рандомным» тестам</strong> — нужен премиальный UX и понятная логика.</li>
+              <li><strong>Маркетплейсы не знают цветотип</strong> — поиск по ключам не подстраивается под профиль.</li>
+            </ul>
+          </div>
+          <p class="footnote">Фокус: fashion-сознательная аудитория, готовая платить за ясность и экономию времени.</p>
+        </div>
+      </section>
+
+      <!-- 3 -->
+      <section class="slide slide--top" data-slide="2">
+        <div class="slide-inner">
+          <p class="kicker">Ценностное предложение</p>
+          <h2>Преимущество Silhouette</h2>
+          <div class="grid-2">
+            <div class="card">
+              <h3>Скорость + глубина</h3>
+              <p>Минуты вместо часов консультации: сезон (4 сезона), типаж в духе Kibbe, матрица и архетип — в одном потоке.</p>
+            </div>
+            <div class="card">
+              <h3>Действие, а не PDF</h3>
+              <p>Динамические ссылки поиска Wildberries под профиль — пользователь сразу в каталоге с релевантными запросами.</p>
+            </div>
+            <div class="card">
+              <h3>Премиальный продукт</h3>
+              <p>Glass UI, motion, 3D на лендинге — ощущение люкс-сервиса, а не «ещё один тест».</p>
+            </div>
+            <div class="card">
+              <h3>Аккаунт и память</h3>
+              <p>Supabase: профиль и история анализов; возврат к результатам и рост LTV через контент и тарифы.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4 -->
+      <section class="slide slide--top" data-slide="3">
+        <div class="slide-inner">
+          <p class="kicker">Продукт</p>
+          <h2>Интерфейс: от первого касания до покупки</h2>
+          <p style="max-width: 48rem; font-size: 0.85rem">
+            Ниже — стилизованные макеты ключевых экранов (замените на скриншоты реального приложения: положите PNG в
+            <code>presentation/assets/</code> и обновите пути в разметке при необходимости).
+          </p>
+          <div class="shots">
+            <figure>
+              <img src="assets/screen-landing.svg" alt="Главная" width="280" height="560" />
+              <figcaption>Лендинг · ценность и CTA</figcaption>
+            </figure>
+            <figure>
+              <img src="assets/screen-quiz.svg" alt="Анкета" width="280" height="560" />
+              <figcaption>Анкета · шаги и ответы</figcaption>
+            </figure>
+            <figure>
+              <img src="assets/screen-results.svg" alt="Результат" width="280" height="560" />
+              <figcaption>Результат · матрица и WB</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5 -->
+      <section class="slide slide--top" data-slide="4">
+        <div class="slide-inner">
+          <p class="kicker">Как устроен поток</p>
+          <h2>От визита до монетизации</h2>
+          <div class="grid-2">
+            <div class="card">
+              <h3>1. Привлечение</h3>
+              <p>Лендинг, блог, соцсети, инфлюенсеры fashion-ниши, SEO по запросам цветотипа и стиля.</p>
+            </div>
+            <div class="card">
+              <h3>2. Активация</h3>
+              <p>Бесплатный проход анкеты и результат в гостевом режиме (persist в браузере).</p>
+            </div>
+            <div class="card">
+              <h3>3. Удержание</h3>
+              <p>Регистрация → кабинет с историей анализов; блог и повторные визиты.</p>
+            </div>
+            <div class="card">
+              <h3>4. Доход</h3>
+              <p>Подписка Free / Pro / Premium (лимиты ссылок WB); далее — оплата в Stripe / ЮKassa и партнёрские модели.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6 -->
+      <section class="slide slide--top" data-slide="5">
+        <div class="slide-inner">
+          <p class="kicker">Бизнес-модель</p>
+          <h2>Канвас (упрощённо)</h2>
+          <div class="bmc-grid">
+            <div class="bmc-cell">
+              <h4>Сегменты</h4>
+              <p>Женщины и мужчины 20–45, онлайн-покупки одежды, интерес к самопознанию и образу.</p>
+            </div>
+            <div class="bmc-cell">
+              <h4>Ценность</h4>
+              <p>Персональная матрица стиля и готовые ссылки на маркетплейс без ручного подбора.</p>
+            </div>
+            <div class="bmc-cell">
+              <h4>Каналы</h4>
+              <p>Веб (адаптив под мобильный браузер), контент, реклама, коллаборации со стилистами.</p>
+            </div>
+            <div class="bmc-cell">
+              <h4>Отношения</h4>
+              <p>Self-serve продукт; поддержка и комьюнити как масштабируемый слой.</p>
+            </div>
+            <div class="bmc-cell">
+              <h4>Партнёры</h4>
+              <p>Wildberries (выдача трафика в поиск), будущие маркетплейсы и бренды.</p>
+            </div>
+            <div class="bmc-cell">
+              <h4>Ресурсы</h4>
+              <p>Алгоритм, бренд, команда, Supabase, контентная матрица.</p>
+            </div>
+            <div class="bmc-cell">
+              <h4>Деятельность</h4>
+              <p>Развитие анкеты и точности, UX, маркетинг, аналитика конверсий.</p>
+            </div>
+            <div class="bmc-cell">
+              <h4>Издержки</h4>
+              <p>Разработка, инфраструктура, привлечение, создание контента.</p>
+            </div>
+            <div class="bmc-cell">
+              <h4>Доходы</h4>
+              <p>Подписка по тарифам; партнёрка и расширенные B2B-лицензии — как следующий этап.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7 -->
+      <section class="slide slide--top" data-slide="6">
+        <div class="slide-inner">
+          <p class="kicker">Монетизация</p>
+          <h2>Тарифы и логика роста ARPU</h2>
+          <div class="grid-3">
+            <div class="card">
+              <h3>Free</h3>
+              <p>До 5 ссылок WB на анализ — знакомство с продуктом и виральность.</p>
+            </div>
+            <div class="card">
+              <h3>Pro</h3>
+              <p>До 12 ссылок — основной платёжеспособный сегмент.</p>
+            </div>
+            <div class="card">
+              <h3>Premium</h3>
+              <p>До 20 ссылок — максимальная глубина подборки за одну сессию.</p>
+            </div>
+          </div>
+          <p class="footnote">
+            План синхронизируется с <code>profiles.plan</code> в Supabase после входа; гостевой режим — localStorage. На
+            проде — серверная валидация лимитов и платёжный провайдер.
+          </p>
+        </div>
+      </section>
+
+      <!-- 8 -->
+      <section class="slide slide--top" data-slide="7">
+        <div class="slide-inner">
+          <p class="kicker">Защита и рост</p>
+          <h2>Почему это может выиграть рынок</h2>
+          <ul>
+            <li><strong>Связка «диагностика → маркетплейс»</strong> — измеримый исход для пользователя и партнёра.</li>
+            <li><strong>Копируемый контур контента</strong> — блог и UGC усиливают органику и доверие.</li>
+            <li><strong>Технологический стек под масштаб</strong> — React, edge-ready архитектура, типизированная логика анкеты.</li>
+            <li><strong>Расширяемость</strong> — новые маркетплейсы, B2B для брендов, white-label для салонов.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 9 -->
+      <section class="slide slide--top" data-slide="8">
+        <div class="slide-inner">
+          <p class="kicker">Статус и дорожная карта</p>
+          <h2>MVP готов к демо и пилотам</h2>
+          <div class="two-col">
+            <div>
+              <ul>
+                <li>Рабочий веб-MVP: лендинг, анкета, результаты, кабинет, авторизация, блог.</li>
+                <li>Интеграция с Wildberries на уровне поисковых URL под профиль.</li>
+                <li>Модель тарифов и paywall в интерфейсе (демо без реальной оплаты).</li>
+              </ul>
+            </div>
+            <div>
+              <ul>
+                <li>Следующий шаг: платежи, серверные лимиты, A/B анкеты, аналитика воронки.</li>
+                <li>Нативные приложения в сторах — при росте удержания (QR ниже ведёт на актуальный URL продукта).</li>
+                <li>Пилоты с блогерами fashion-ниши и партнёрские кабинеты WB.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 10 -->
+      <section class="slide slide--top" data-slide="9">
+        <div class="slide-inner">
+          <p class="kicker">Запрос к партнёрам / инвесторам</p>
+          <h2>Что ищем</h2>
+          <div class="grid-2">
+            <div class="card">
+              <h3>Инвестиции</h3>
+              <p>На маркетинг, платежи, усиление алгоритма и команду growth + контент.</p>
+            </div>
+            <div class="card">
+              <h3>Партнёры</h3>
+              <p>Маркетплейсы, fashion-бренды, медийные сети с доступом к нашей аудитории.</p>
+            </div>
+            <div class="card">
+              <h3>Экспертиза</h3>
+              <p>Менторство по unit-экономике подписок и performance в fashion e-com.</p>
+            </div>
+            <div class="card">
+              <h3>Пилоты</h3>
+              <p>Совместные кампании с измеримым CPA и конверсией в регистрацию.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 11 -->
+      <section class="slide slide--top" data-slide="10">
+        <div class="slide-inner">
+          <p class="kicker">Попробовать продукт</p>
+          <h2>Откройте в браузере телефона или отсканируйте QR</h2>
+          <p style="font-size: 0.88rem">
+            Сейчас продукт — <strong>адаптивное веб-приложение</strong> (удобно с мобильного). Укажите боевой домен в
+            атрибуте <code>data-public-url</code> у тега <code>body</code>, затем выполните <code>npm run pdf</code> в
+            папке <code>presentation</code> — QR обновится автоматически. При появлении приложения в App Store / Google
+            Play замените ссылку на страницу загрузки.
+          </p>
+          <div class="qr-panel">
+            <img src="assets/qr-app.png" width="256" height="256" alt="QR-код на приложение" />
+            <div>
+              <p style="margin: 0 0 0.35rem; font-size: 0.72rem; color: var(--muted); letter-spacing: 0.08em">
+                ССЫЛКА НА ПРОДУКТ
+              </p>
+              <p class="url-line" id="pitch-url-display"></p>
+              <p style="margin: 0.5rem 0 0; font-size: 0.78rem; color: var(--muted)">
+                Контакт для связи: укажите email или Telegram в этом слайде перед питчем.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="controls" role="toolbar" aria-label="Навигация по слайдам">
+      <button type="button" id="btnPrev">Назад</button>
+      <span class="progress" id="progress">1 / 11</span>
+      <button type="button" id="btnNext">Вперёд</button>
+      <span class="hint">· ← →</span>
+    </div>
+
+    <script>
+      ;(function () {
+        var u = document.body.getAttribute('data-public-url')
+        var el = document.getElementById('pitch-url-display')
+        if (el && u) el.textContent = u
+      })()
+      ;(function () {
+        var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'))
+        var i = 0
+
+        function show(n) {
+          i = Math.max(0, Math.min(slides.length - 1, n))
+          slides.forEach(function (s, idx) {
+            s.classList.toggle('active', idx === i)
+          })
+          document.getElementById('progress').textContent = i + 1 + ' / ' + slides.length
+        }
+
+        function next() {
+          show(i + 1)
+        }
+        function prev() {
+          show(i - 1)
+        }
+
+        document.getElementById('btnNext').addEventListener('click', next)
+        document.getElementById('btnPrev').addEventListener('click', prev)
+        document.getElementById('hitNext').addEventListener('click', next)
+        document.getElementById('hitPrev').addEventListener('click', prev)
+
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+            e.preventDefault()
+            next()
+          } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+            e.preventDefault()
+            prev()
+          } else if (e.key === 'Home') {
+            show(0)
+          } else if (e.key === 'End') {
+            show(slides.length - 1)
+          }
+        })
+
+        show(0)
+      })()
+    </script>
+  </body>
+</html>

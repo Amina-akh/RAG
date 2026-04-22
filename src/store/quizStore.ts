@@ -5,6 +5,19 @@ import { QUIZ_STEP_COUNT } from '@/features/quiz/quizConfig'
 import { buildStyleMatrix, isQuizComplete } from '@/lib/algorithm'
 import type { QuizAnswers, StyleMatrix } from '@/lib/types'
 
+export type FreeIntakeAnswers = {
+  age: string
+  height: string
+  weight: string
+  occupation: string
+  dayRoutine: string
+  frequentSituations: string[]
+  naturalHairColor: string
+  hairInSun: 'golden_warm' | 'ashy_cool' | 'no_change' | null
+  wristVeinsColor: 'blue' | 'purple' | 'green' | null
+  skinSunReaction: 'tan_warm' | 'redden_then_tan' | 'almost_no_tan' | null
+}
+
 const initialAnswers: QuizAnswers = {
   presence: null,
   motivation: null,
@@ -20,28 +33,51 @@ const initialAnswers: QuizAnswers = {
   body: null,
 }
 
-function withFallbackAnswers(answers: QuizAnswers): QuizAnswers {
-  const next: QuizAnswers = { ...answers }
-  const mutable = next as unknown as Record<string, unknown>
-  for (const step of QUIZ_STEPS) {
-    const key = step.key
-    if (next[key] === null) {
-      const fallback = (step.options[0]?.value ?? null) as QuizAnswers[typeof key]
-      mutable[key] = fallback
-    }
-  }
-  return next
+const initialFreeIntakeAnswers: FreeIntakeAnswers = {
+  age: '',
+  height: '',
+  weight: '',
+  occupation: '',
+  dayRoutine: '',
+  frequentSituations: [],
+  naturalHairColor: '',
+  hairInSun: null,
+  wristVeinsColor: null,
+  skinSunReaction: null,
+}
+
+export function getIncompleteQuizStepKeys(answers: QuizAnswers): (keyof QuizAnswers)[] {
+  return QUIZ_STEPS.filter((step) => answers[step.key] == null).map((step) => step.key)
+}
+
+export function isFreeIntakeComplete(freeIntake: FreeIntakeAnswers): boolean {
+  return Boolean(
+    freeIntake.age.trim() &&
+      freeIntake.height.trim() &&
+      freeIntake.weight.trim() &&
+      freeIntake.occupation.trim() &&
+      freeIntake.dayRoutine.trim() &&
+      freeIntake.frequentSituations.length > 0 &&
+      freeIntake.naturalHairColor.trim() &&
+      freeIntake.hairInSun &&
+      freeIntake.wristVeinsColor &&
+      freeIntake.skinSunReaction,
+  )
 }
 
 interface QuizState {
   step: number
   answers: QuizAnswers
+  freeIntake: FreeIntakeAnswers
+  paidPhotoNames: string[]
   result: StyleMatrix | null
   /** Локальная гидрация persist завершена — до этого не перезаписывать result из «черновика» анкеты */
   hasHydrated: boolean
   /** Подпись последнего успешного облачного сохранения (без дублей при каждом заходе) */
   cloudSaveSignature: string | null
   setAnswer: <K extends keyof QuizAnswers>(key: K, value: QuizAnswers[K]) => void
+  setFreeIntakeField: <K extends keyof FreeIntakeAnswers>(key: K, value: FreeIntakeAnswers[K]) => void
+  setPaidPhotoNames: (names: string[]) => void
   next: () => void
   back: () => void
   finish: () => StyleMatrix | null
@@ -61,6 +97,8 @@ export const useQuizStore = create<QuizState>()(
     (set, get) => ({
       step: 0,
       answers: initialAnswers,
+      freeIntake: initialFreeIntakeAnswers,
+      paidPhotoNames: [],
       result: null,
       hasHydrated: false,
       cloudSaveSignature: null,
@@ -68,6 +106,11 @@ export const useQuizStore = create<QuizState>()(
         set((s) => ({
           answers: { ...s.answers, [key]: value },
         })),
+      setFreeIntakeField: (key, value) =>
+        set((s) => ({
+          freeIntake: { ...s.freeIntake, [key]: value },
+        })),
+      setPaidPhotoNames: (names) => set({ paidPhotoNames: names }),
       next: () =>
         set((s) => ({
           step: Math.min(s.step + 1, QUIZ_STEP_COUNT - 1),
@@ -78,9 +121,10 @@ export const useQuizStore = create<QuizState>()(
         })),
       finish: () => {
         const { answers } = get()
-        const safeAnswers = isQuizComplete(answers) ? answers : withFallbackAnswers(answers)
-        const matrix = buildStyleMatrix(safeAnswers)
-        // Сохраняем результат, но не перезаписываем исходные ответы пользователя.
+        if (!isQuizComplete(answers)) {
+          return null
+        }
+        const matrix = buildStyleMatrix(answers)
         set({ result: matrix })
         return matrix
       },
@@ -88,6 +132,8 @@ export const useQuizStore = create<QuizState>()(
         set({
           step: 0,
           answers: initialAnswers,
+          freeIntake: initialFreeIntakeAnswers,
+          paidPhotoNames: [],
           result: null,
           cloudSaveSignature: null,
         }),
@@ -106,6 +152,8 @@ export const useQuizStore = create<QuizState>()(
       name: 'ideal-silhouette-quiz-v4',
       partialize: (s) => ({
         answers: s.answers,
+        freeIntake: s.freeIntake,
+        paidPhotoNames: s.paidPhotoNames,
         step: s.step,
         result: s.result,
         cloudSaveSignature: s.cloudSaveSignature,

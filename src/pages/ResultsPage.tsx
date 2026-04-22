@@ -1,11 +1,10 @@
 import { motion } from 'framer-motion'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PaywallModal } from '@/components/paywall/PaywallModal'
 import { Button } from '@/components/ui/Button'
 import { DataFlow } from '@/components/ui/DataFlow'
 import { GlassPanel } from '@/components/ui/GlassPanel'
-import { StyleShellSkeleton } from '@/components/ui/StyleShellSkeleton'
 import { buildStyleMatrix, isQuizComplete } from '@/lib/algorithm'
 import { ARCHETYPE_LABELS } from '@/lib/archetypeData'
 import { summarizeQuizAnswers } from '@/lib/quizLabels'
@@ -20,6 +19,21 @@ import { useEffectivePlan, useSubscriptionStore } from '@/store/subscriptionStor
 
 function buildCloudSaveSignature(userId: string, matrix: StyleMatrix) {
   return `${userId}:${matrix.colorType}:${matrix.styleType}:${matrix.archetypePrimary ?? ''}:${matrix.archetypeSecondary ?? ''}`
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), ms)
+    promise
+      .then((value) => {
+        clearTimeout(timer)
+        resolve(value)
+      })
+      .catch((err) => {
+        clearTimeout(timer)
+        reject(err)
+      })
+  })
 }
 
 function isExpandedTypagePlan(plan: PlanTier): boolean {
@@ -38,29 +52,27 @@ function isExpandedTypagePlan(plan: PlanTier): boolean {
 export function ResultsPage() {
   const result = useQuizStore((s) => s.result)
   const answers = useQuizStore((s) => s.answers)
-  const hasHydrated = useQuizStore((s) => s.hasHydrated)
   const cloudSaveSignature = useQuizStore((s) => s.cloudSaveSignature)
   const mergeSession = useQuizStore((s) => s.mergeSession)
   const noteCloudSaved = useQuizStore((s) => s.noteCloudSaved)
   const user = useAuthStore((s) => s.user)
   const profile = useAuthStore((s) => s.profile)
-  const authLoading = useAuthStore((s) => s.loading)
-  const initialized = useAuthStore((s) => s.initialized)
   const guestPlan = useSubscriptionStore((s) => s.guestPlan)
   const lastUpdatedAt = useAppStateStore((s) => s.lastUpdatedAt)
   const refreshAll = useAppStateStore((s) => s.refreshAll)
   const [paywall, setPaywall] = useState(false)
+  const [restoreLoading, setRestoreLoading] = useState(false)
   const setResult = useQuizStore((s) => s.setResult)
   const patchResult = useQuizStore((s) => s.patchResult)
   const [restoreDone, setRestoreDone] = useState(false)
   const bootRef = useRef(false)
+  const TELEGRAM_UPSELL_LINK = 'https://t.me/raika_akh'
 
   const normalizedResult = useMemo(() => {
-    if (!hasHydrated) return null
     if (result) return result
     if (isQuizComplete(answers)) return buildStyleMatrix(answers)
     return null
-  }, [hasHydrated, result, answers])
+  }, [result, answers])
 
   const plan = useEffectivePlan(profile?.plan)
   const limit = linkLimitForPlan(plan)
@@ -70,9 +82,13 @@ export function ResultsPage() {
     return buildWildberriesLinks(normalizedResult.colorType, normalizedResult.styleType, limit)
   }, [normalizedResult, limit])
 
+  const isFreePreviewPlan = plan === 'starter' || plan === 'free'
+  const visibleLinks = useMemo(() => (isFreePreviewPlan ? links.slice(0, 1) : links), [isFreePreviewPlan, links])
+  const lockedLinksCount = isFreePreviewPlan ? Math.max(links.length - visibleLinks.length, 0) : 0
+
   const wbByCategory = useMemo(() => {
-    const map = new Map<string, typeof links>()
-    for (const l of links) {
+    const map = new Map<string, typeof visibleLinks>()
+    for (const l of visibleLinks) {
       map.set(l.tag, [...(map.get(l.tag) ?? []), l])
     }
     const order = WB_CATEGORY_ORDER as readonly string[]
@@ -80,7 +96,7 @@ export function ResultsPage() {
     const restKeys = [...map.keys()].filter((k) => !order.includes(k))
     const tail = restKeys.map((tag) => ({ tag, items: map.get(tag)! }))
     return [...head, ...tail]
-  }, [links])
+  }, [visibleLinks])
 
   const typage = normalizedResult ? KIBBE_TYPIQUE_DETAIL[normalizedResult.styleType] : null
   const expandedTypage = isExpandedTypagePlan(plan)
@@ -95,34 +111,47 @@ export function ResultsPage() {
       })
     : 'ещё не синхронизировали'
 
-  useEffect(() => {
-    if (!hasHydrated) return
-    if (result) {
-      setRestoreDone(true)
-      return
-    }
-    if (!user || !isSupabaseConfigured) {
-      setRestoreDone(true)
-      return
-    }
-    let alive = true
-    setRestoreDone(false)
-    void listAnalyses(user.id).then((rows) => {
-      if (!alive) return
+  const restoreLatestMatrix = useCallback(async () => {
+    if (!user || !isSupabaseConfigured) return false
+    setRestoreLoading(true)
+    try {
+      const rows = await withTimeout(listAnalyses(user.id), 2500)
       const latest = rows[0]
-      if (latest) {
-        mergeSession({ result: latest.result, answers: latest.quiz_snapshot })
-        useAppStateStore.getState().hydrateFromStyleMatrix(latest.result)
+      if (!latest) return false
+      mergeSession({ result: latest.result, answers: latest.quiz_snapshot })
+      useAppStateStore.getState().hydrateFromStyleMatrix(latest.result)
+      return true
+    } catch {
+      return false
+    } finally {
+      setRestoreLoading(false)
+    }
+  }, [user, mergeSession])
+
+  useEffect(() => {
+    let alive = true
+    void (async () => {
+      if (result || !user || !isSupabaseConfigured) {
+        if (alive) setRestoreDone(true)
+        return
       }
-      setRestoreDone(true)
-    })
+      if (alive) setRestoreDone(false)
+      try {
+        await restoreLatestMatrix()
+        if (!alive) return
+      } catch {
+        // fail-open: if cloud is slow/unavailable, continue with local matrix
+      } finally {
+        if (alive) setRestoreDone(true)
+      }
+    })()
     return () => {
       alive = false
     }
-  }, [hasHydrated, user, result, mergeSession])
+  }, [user, result, restoreLatestMatrix])
 
   useEffect(() => {
-    if (!hasHydrated || !restoreDone || bootRef.current) return
+    if (!restoreDone || bootRef.current) return
     if (result) {
       bootRef.current = true
       return
@@ -130,7 +159,7 @@ export function ResultsPage() {
     if (!isQuizComplete(answers)) return
     setResult(buildStyleMatrix(answers))
     bootRef.current = true
-  }, [hasHydrated, restoreDone, result, answers, setResult])
+  }, [restoreDone, result, answers, setResult])
 
   useEffect(() => {
     if (!result) return
@@ -152,28 +181,18 @@ export function ResultsPage() {
 
   useEffect(() => {
     const run = async () => {
-      if (!user || !normalizedResult || !hasHydrated) return
+      if (!user || !normalizedResult) return
       const sig = buildCloudSaveSignature(user.id, normalizedResult)
       if (cloudSaveSignature === sig) return
       const id = await saveAnalysis(user.id, normalizedResult, answers)
       if (id) noteCloudSaved(sig)
     }
     void run()
-  }, [user, normalizedResult, answers, cloudSaveSignature, hasHydrated, noteCloudSaved])
+  }, [user, normalizedResult, answers, cloudSaveSignature, noteCloudSaved])
 
-  const authReady = initialized && !authLoading
-  const waitingCloud = Boolean(user && isSupabaseConfigured && hasHydrated && !result && !restoreDone)
-  const showSkeleton = !hasHydrated || !authReady || waitingCloud
+  const waitingCloud = Boolean(user && isSupabaseConfigured && !result && !restoreDone)
 
-  if (showSkeleton) {
-    return (
-      <div className="space-y-6">
-        <StyleShellSkeleton label="Загружаем вашу матрицу и сохранённые ответы…" />
-      </div>
-    )
-  }
-
-  if (!user) {
+  if (!user && !normalizedResult) {
     return (
       <div className="mx-auto max-w-lg space-y-6">
         <GlassPanel variant="functional">
@@ -209,14 +228,22 @@ export function ResultsPage() {
           <p className="text-xs uppercase tracking-[0.3em] text-[#7a5c6a]">Матрица пока пуста</p>
           <h1 className="mt-3 font-display text-3xl text-[#2f2530]">Пройдите анкету</h1>
           <p className="mt-3 text-sm leading-relaxed text-[#4d404a]">
-            После анкеты здесь появится персональная матрица, подборки и рекомендации.
+            {waitingCloud
+              ? 'Проверяем сохранённые данные. Если ничего не появится, нажмите «Перейти к анкете» и завершите её ещё раз.'
+              : 'После анкеты здесь появится персональная матрица, подборки и рекомендации.'}
           </p>
-          <div className="mt-6">
+          <div className="mt-6 flex flex-wrap gap-3">
+            {user ? (
+              <Button variant="outline" type="button" onClick={() => void restoreLatestMatrix()} loading={restoreLoading}>
+                Открыть мою матрицу
+              </Button>
+            ) : null}
             <Link to="/quiz">
               <Button variant="dark">Перейти к анкете</Button>
             </Link>
           </div>
         </GlassPanel>
+        <PaywallModal open={paywall} onClose={() => setPaywall(false)} />
       </div>
     )
   }
@@ -225,6 +252,12 @@ export function ResultsPage() {
 
   return (
     <div className="space-y-10">
+      <section className="space-y-6 rounded-3xl border border-white/35 bg-white/20 p-5 md:p-8">
+        <div>
+          <p className="text-xs uppercase tracking-[0.28em] text-[#7d606d]">Раздел 1</p>
+          <h2 className="mt-1 font-display text-3xl text-[#2f2530]">Матрица стиля</h2>
+          <p className="mt-1 text-sm text-[#4d404a]">Этот раздел показывает только ваш персональный профиль и рекомендации.</p>
+        </div>
       <div className="grid gap-8 lg:grid-cols-[1fr_280px] lg:items-start">
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
@@ -414,14 +447,24 @@ export function ResultsPage() {
         </GlassPanel>
       </div>
 
+      </section>
+
+      <section className="space-y-4 rounded-3xl border border-white/35 bg-white/14 p-5 md:p-8">
+        <div>
+          <p className="text-xs uppercase tracking-[0.28em] text-[#7d606d]">Раздел 2</p>
+          <h2 className="mt-1 font-display text-3xl text-[#2f2530]">Готовые образы и ссылки</h2>
+          <p className="mt-1 text-sm text-[#4d404a]">
+            Этот блок отдельный от матрицы: он подбирает ссылки на основе вашего профиля. Бесплатно доступен 1 образ, остальные открываются после оплаты тарифа.
+          </p>
+        </div>
       <GlassPanel variant="functional" className="relative border-white/55">
         <DataFlow className="opacity-35" />
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
             <h2 className="font-display text-2xl text-[#2f2530]">Wildberries</h2>
             <p className="mt-1 text-sm text-[#4d404a]">
-              Прямые ссылки на карточки товаров по категориям. Показано: {links.length} из лимита тарифа {plan}
-              {profile?.plan ? '' : ` · гость ${guestPlan}`}. При нехватке слотов добавляются поисковые подборки.
+              Прямые ссылки на карточки товаров по категориям. Показано: {visibleLinks.length} из лимита тарифа {plan}
+              {profile?.plan ? '' : ` · гость ${guestPlan}`}. На бесплатном плане доступен только 1 образ.
             </p>
           </div>
           <Button variant="outline" type="button" onClick={() => setPaywall(true)}>
@@ -453,7 +496,31 @@ export function ResultsPage() {
             </div>
           ))}
         </div>
+        {lockedLinksCount > 0 ? (
+          <div className="mt-8 rounded-2xl border border-[#d6b0c3]/60 bg-white/80 p-4">
+            <p className="text-xs uppercase tracking-[0.22em] text-[#7d606d]">Ограничение бесплатного плана</p>
+            <p className="mt-2 text-sm text-[#4d404a]">
+              Вы уже видите 1 бесплатный образ. Ещё {lockedLinksCount} ссылок откроются после оплаты тарифа.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <Button variant="dark" type="button" onClick={() => setPaywall(true)}>
+                Выбрать тариф
+              </Button>
+              <a href={TELEGRAM_UPSELL_LINK} target="_blank" rel="noreferrer">
+                <Button variant="outline" type="button">
+                  Написать в Telegram
+                </Button>
+              </a>
+              <Link to="/blog">
+                <Button variant="ghost" type="button">
+                  Перейти в блог
+                </Button>
+              </Link>
+            </div>
+          </div>
+        ) : null}
       </GlassPanel>
+      </section>
 
       <PaywallModal open={paywall} onClose={() => setPaywall(false)} />
     </div>

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 640" width="320" height="640">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#fdf8fa"/>
+      <stop offset="100%" style="stop-color:#e8dce2"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="640" rx="36" fill="#1a1216"/>
+  <rect x="12" y="12" width="296" height="616" rx="28" fill="url(#bg)"/>
+  <rect x="120" y="24" width="80" height="5" rx="2.5" fill="#46333d" opacity="0.2"/>
+  <text x="160" y="120" text-anchor="middle" font-family="Georgia,serif" font-size="22" fill="#46333d" font-weight="600">Perfect silhouette</text>
+  <text x="160" y="148" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9" fill="#826572" letter-spacing="0.2em">ИДЕАЛЬНЫЙ СИЛУЭТ</text>
+  <rect x="48" y="200" width="224" height="44" rx="22" fill="#46333d"/>
+  <text x="160" y="228" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#fdf8fa">Пройти анкету</text>
+  <rect x="48" y="256" width="224" height="40" rx="20" fill="transparent" stroke="#46333d" stroke-width="1.5"/>
+  <text x="160" y="282" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#46333d">Блог</text>
+  <rect x="40" y="360" width="80" height="72" rx="8" fill="#fff" opacity="0.7"/>
+  <rect x="120" y="360" width="80" height="72" rx="8" fill="#fff" opacity="0.7"/>
+  <rect x="200" y="360" width="80" height="72" rx="8" fill="#fff" opacity="0.7"/>
+  <text x="160" y="470" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#826572">50+ архетипов · 12 шагов</text>
+</svg>

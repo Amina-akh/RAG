@@ -20,12 +20,7 @@ export function AuthPage() {
   const resendSignupOtp = useAuthStore((s) => s.resendSignupOtp)
   const requestPasswordReset = useAuthStore((s) => s.requestPasswordReset)
   const updatePassword = useAuthStore((s) => s.updatePassword)
-  const [panel, setPanel] = useState<Panel>(() => {
-    if (tab === 'forgot') return 'forgot'
-    if (tab === 'recovery') return 'recovery'
-    if (tab === 'register') return 'register'
-    return 'login'
-  })
+  const [forceVerify, setForceVerify] = useState(false)
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -36,18 +31,22 @@ export function AuthPage() {
   const [loading, setLoading] = useState(false)
   const [newsletter, setNewsletter] = useState(true)
 
-  useEffect(() => {
-    if (tab === 'forgot') setPanel('forgot')
-    else if (tab === 'recovery') setPanel('recovery')
-    else if (tab === 'register') setPanel('register')
-    else setPanel('login')
-  }, [tab])
+  const panel: Panel =
+    forceVerify
+      ? 'verify'
+      : tab === 'forgot'
+        ? 'forgot'
+        : tab === 'recovery'
+          ? 'recovery'
+          : tab === 'register'
+            ? 'register'
+            : 'login'
 
   useEffect(() => {
     if (!supabase) return
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'PASSWORD_RECOVERY') {
-        setPanel('recovery')
+        setForceVerify(false)
         setSearchParams({ tab: 'recovery' }, { replace: true })
       }
     })
@@ -55,7 +54,7 @@ export function AuthPage() {
   }, [setSearchParams])
 
   const goTab = (p: Panel) => {
-    setPanel(p)
+    setForceVerify(false)
     setError(null)
     setInfo(null)
     const t =
@@ -101,7 +100,7 @@ export function AuthPage() {
       return
     }
     if (needsEmailOtp) {
-      setPanel('verify')
+      setForceVerify(true)
       setInfo('На email отправлен код подтверждения. Введите код из письма.')
       return
     }

@@ -7,192 +7,172 @@ function q(term: string): string {
 }
 
 /** Порядок секций на странице результатов */
-export const WB_CATEGORY_ORDER = ['Пиджаки', 'Юбки', 'Топы', 'Брюки', 'Платья'] as const
+export const WB_CATEGORY_ORDER = [
+  'Брюки',
+  'Топы / майки',
+  'Блузки / рубашки',
+  'Платья',
+  'Пиджаки',
+  'Юбки',
+  'Спорт / костюмы',
+] as const
 
-/** Кураторские карточки товаров WB по категориям (прямые ссылки на каталог) */
+type RawCatalogItem = { style: string; url: string }
+
+function makeCatalogItems(items: RawCatalogItem[]): { label: string; url: string }[] {
+  return items.map((item, idx) => ({
+    label: `${item.style} · Образ ${idx + 1}`,
+    url: item.url.trim().replace(/\s+/g, ''),
+  }))
+}
+
+/** Кураторская база образов WB по категориям и типажам */
 const WB_CATALOG: { tag: string; items: { label: string; url: string }[] }[] = [
   {
-    tag: 'Пиджаки',
-    items: [
-      {
-        label: 'Пиджак удлиненный оверсайз с ремешками',
-        url: 'https://www.wildberries.ru/catalog/328521802/detail.aspx',
-      },
-      {
-        label: 'UULBUBU Пиджак приталенный женский',
-        url: 'https://www.wildberries.ru/catalog/317314555/detail.aspx',
-      },
-      {
-        label: 'ALL WEAR Приталенный классический пиджак с баской',
-        url: 'https://www.wildberries.ru/catalog/491790775/detail.aspx',
-      },
-      {
-        label: 'GOLUBKOVA est. 2020 Пиджак весенний оверсайз',
-        url: 'https://www.wildberries.ru/catalog/456579187/detail.aspx',
-      },
-      {
-        label: 'Si Alle Вечерний пиджак приталенный с баской',
-        url: 'https://www.wildberries.ru/catalog/556885915/detail.aspx',
-      },
-      {
-        label: 'Vi&Ka Пиджак приталенный вечерний с баской и воротником стойкой',
-        url: 'https://www.wildberries.ru/catalog/676615711/detail.aspx',
-      },
-      {
-        label: 'MUARRE Пиджак в горошек',
-        url: 'https://www.wildberries.ru/catalog/583902698/detail.aspx',
-      },
-      {
-        label: 'ADAMODE Вечерний белый пиджак приталенный нарядный',
-        url: 'https://www.wildberries.ru/catalog/520049204/detail.aspx',
-      },
-      {
-        label: 'АЙШОНИ Жакет с баской в азиатском стиле ципао',
-        url: 'https://www.wildberries.ru/catalog/827170317/detail.aspx',
-      },
-    ],
-  },
-  {
-    tag: 'Юбки',
-    items: [
-      {
-        label: 'AMUR LE MUR Юбка летняя миди вечерняя в горошек нарядная большие размеры',
-        url: 'https://www.wildberries.ru/catalog/458894783/detail.aspx',
-      },
-      {
-        label: 'Fashion Fit Юбка трикотажная макси офисная длинная',
-        url: 'https://www.wildberries.ru/catalog/431835663/detail.aspx',
-      },
-      {
-        label: 'DARI RI Атласная юбка миди',
-        url: 'https://www.wildberries.ru/catalog/340705365/detail.aspx',
-      },
-      {
-        label: 'My Wish Collection Офисная юбка макси с вырезом',
-        url: 'https://www.wildberries.ru/catalog/471226629/detail.aspx',
-      },
-      {
-        label: 'GVEN LINE Длинная юбка прямая',
-        url: 'https://www.wildberries.ru/catalog/163335422/detail.aspx',
-      },
-      {
-        label: 'ByMolliMo Юбка летняя длинная макси',
-        url: 'https://www.wildberries.ru/catalog/766471657/detail.aspx',
-      },
-      {
-        label: 'gLow fashion Юбка атласная шелковая',
-        url: 'https://www.wildberries.ru/catalog/366872755/detail.aspx',
-      },
-      {
-        label: 'Monpele Юбка миди летняя',
-        url: 'https://www.wildberries.ru/catalog/432989543/detail.aspx',
-      },
-    ],
-  },
-  {
-    tag: 'Топы',
-    items: [
-      { label: 'AnnaSergo Топ вечерний', url: 'https://www.wildberries.ru/catalog/770374647/detail.aspx' },
-      { label: 'VOLKA Топ с баской', url: 'https://www.wildberries.ru/catalog/752312875/detail.aspx' },
-      {
-        label: 'LUV WEAR Топ жилетка с баской вязаная',
-        url: 'https://www.wildberries.ru/catalog/874620246/detail.aspx',
-      },
-      {
-        label: 'HIGH TEMP Вечерний топ-блузка с баской',
-        url: 'https://www.wildberries.ru/catalog/624618820/detail.aspx',
-      },
-      {
-        label: 'Lo2Me Топ без рукавов с бантиками летний вечерний нарядный',
-        url: 'https://www.wildberries.ru/catalog/432792038/detail.aspx',
-      },
-      {
-        label: 'Young&Fancy Топ асимметричный с драпировкой большого размера нарядный',
-        url: 'https://www.wildberries.ru/catalog/507833341/detail.aspx',
-      },
-      {
-        label: 'RUMIA Топ футболка укороченная облегающая',
-        url: 'https://www.wildberries.ru/catalog/858817830/detail.aspx',
-      },
-      {
-        label: 'Red Flag Топ под пиджак футболка скимс',
-        url: 'https://www.wildberries.ru/catalog/723054599/detail.aspx',
-      },
-      {
-        label: 'LIACOLLECTION Топ двойной под пиджак',
-        url: 'https://www.wildberries.ru/catalog/252204450/detail.aspx',
-      },
-    ],
-  },
-  {
     tag: 'Брюки',
-    items: [
-      {
-        label: 'LC Waikiki Брюки Морковного Кроя Для Женщин',
-        url: 'https://www.wildberries.ru/catalog/618209573/detail.aspx',
-      },
-      {
-        label: 'F.E. Shop Брюки палаццо классические широкие',
-        url: 'https://www.wildberries.ru/catalog/809713777/detail.aspx',
-      },
-      {
-        label: 'Raima Классические брюки клеш на резинке',
-        url: 'https://www.wildberries.ru/catalog/669415518/detail.aspx',
-      },
-      {
-        label: 'Брюки классические палаццо',
-        url: 'https://www.wildberries.ru/catalog/471883616/detail.aspx',
-      },
-      {
-        label: 'Home Style Брюки широкие летние палаццо больших размеров',
-        url: 'https://www.wildberries.ru/catalog/954850543/detail.aspx',
-      },
-      {
-        label: 'BASIC LINE Брюки алладины шаровары',
-        url: 'https://www.wildberries.ru/catalog/518353032/detail.aspx',
-      },
-      {
-        label: 'GLDELUXE Брюки классические прямые',
-        url: 'https://www.wildberries.ru/catalog/340673600/detail.aspx',
-      },
-    ],
+    items: makeCatalogItems([
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/844331652/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/371361050/detail.aspx' },
+      { style: 'Натурал', url: 'https://www.wildberries.ru/catalog/890248326/detail.aspx' },
+      { style: 'Натурал', url: 'https://www.wildberries.ru/catalog/809552434/detail.aspx' },
+    ]),
+  },
+  {
+    tag: 'Топы / майки',
+    items: makeCatalogItems([
+      { style: 'Гамин', url: 'https://www.wildberries.ru/catalog/786355701/detail.aspx' },
+      { style: 'Драматик', url: 'https://www.wildberries.ru/catalog/886418728/detail.aspx' },
+      { style: 'Драматик', url: 'https://www.wildberries.ru/catalog/776049107/detail.aspx' },
+      { style: 'Драматик', url: 'https://www.wildberries.ru/catalog/853262073/detail.aspx' },
+      { style: 'Натурал', url: 'https://www.wildberries.ru/catalog/94502082/detail.aspx' },
+    ]),
+  },
+  {
+    tag: 'Блузки / рубашки',
+    items: makeCatalogItems([
+      { style: 'Романтик', url: 'https://www.wildberries.ru/catalog/817531344/detail.aspx' },
+      { style: 'Романтик', url: 'https://www.wildberries.ru/catalog/477773325/detail.aspx' },
+      { style: 'Романтик', url: 'https://www.wildberries.ru/catalog/815742130/detail.aspx' },
+      { style: 'Романтик', url: 'https://www.wildberries.ru/catalog/345817285/detail.aspx' },
+      { style: 'Романтик', url: 'https://www.wildberries.ru/catalog/507198047/detail.aspx' },
+      { style: 'Романтик', url: 'https://www.wildberries.ru/catalog/453765273/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/316690100/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/689549770/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/542140520/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/346629933/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/526709613/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/156019887/detail.aspx' },
+      { style: 'Натурал', url: 'https://www.wildberries.ru/catalog/243797605/detail.aspx' },
+      { style: 'Натурал', url: 'https://www.wildberries.ru/catalog/214991079/detail.aspx' },
+      { style: 'Натурал', url: 'https://www.wildberries.ru/catalog/848946018/detail.aspx' },
+      { style: 'Натурал', url: 'https://www.wildberries.ru/catalog/731642143/detail.aspx' },
+      { style: 'Натурал', url: 'https://www.wildberries.ru/catalog/295710426/detail.aspx' },
+      { style: 'Натурал', url: 'https://www.wildberries.ru/catalog/421486241/detail.aspx' },
+      { style: 'Натурал', url: 'https://www.wildberries.ru/catalog/435474874/detail.aspx' },
+      { style: 'Драматик', url: 'https://www.wildberries.ru/catalog/694695756/detail.aspx' },
+    ]),
   },
   {
     tag: 'Платья',
-    items: [
-      {
-        label: 'NOVOCH Платье с длинным рукавом летнее',
-        url: 'https://www.wildberries.ru/catalog/371789371/detail.aspx',
-      },
-      {
-        label: 'NOVOCH Платье бюстье с коротким рукавом летнее',
-        url: 'https://www.wildberries.ru/catalog/372859666/detail.aspx',
-      },
-      {
-        label: 'BLAGE Платье нарядное вельветовое повседневное',
-        url: 'https://www.wildberries.ru/catalog/294073176/detail.aspx',
-      },
-      {
-        label: 'INICIO Платье поло лапша облегающее повседневное',
-        url: 'https://www.wildberries.ru/catalog/434526388/detail.aspx',
-      },
-      {
-        label: 'ilookhome Праздничное платье лапша майка летнее',
-        url: 'https://www.wildberries.ru/catalog/246890149/detail.aspx',
-      },
-      {
-        label: '9 MARCH Сарафан женский летний с кружевом в цветочек',
-        url: 'https://www.wildberries.ru/catalog/387465579/detail.aspx?size=562057549',
-      },
-      {
-        label: 'LAMIRA MODE Платье вечернее на запах с бахромой',
-        url: 'https://www.wildberries.ru/catalog/168403733/detail.aspx',
-      },
-      {
-        label: 'evais Платье вечернее с драпировкой трикотажное открытая спина',
-        url: 'https://www.wildberries.ru/catalog/498733175/detail.aspx',
-      },
-    ],
+    items: makeCatalogItems([
+      { style: 'Драматик', url: 'https://www.wildberries.ru/catalog/244809760/detail.aspx' },
+      { style: 'Драматик', url: 'https://www.wildberries.ru/catalog/282170047/detail.aspx' },
+      { style: 'Драматик', url: 'https://www.wildberries.ru/catalog/853262073/detail.aspx' },
+      { style: 'Драматик', url: 'https://www.wildberries.ru/catalog/564520665/detail.aspx' },
+      { style: 'Драматик', url: 'https://www.wildberries.ru/catalog/560158052/detail.aspx' },
+      { style: 'Драматик', url: 'https://www.wildberries.ru/catalog/423841176/detail.aspx' },
+      { style: 'Драматик', url: 'https://www.wildberries.ru/catalog/754847641/detail.aspx' },
+      { style: 'Романтик', url: 'https://www.wildberries.ru/catalog/320566972/detail.aspx' },
+      { style: 'Романтик', url: 'https://www.wildberries.ru/catalog/330327739/detail.aspx' },
+      { style: 'Романтик', url: 'https://www.wildberries.ru/catalog/764159773/detail.aspx' },
+      { style: 'Романтик', url: 'https://www.wildberries.ru/catalog/764159771/detail.aspx' },
+      { style: 'Романтик', url: 'https://www.wildberries.ru/catalog/789013160/detail.aspx' },
+      { style: 'Романтик', url: 'https://www.wildberries.ru/catalog/935676062/detail.aspx' },
+      { style: 'Романтик', url: 'https://www.wildberries.ru/catalog/233667984/detail.aspx' },
+      { style: 'Романтик', url: 'https://www.wildberries.ru/catalog/541666663/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/324911064/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/813851460/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/754829480/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/754829500/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/879750891/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/323192690/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/432989543/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/811645757/detail.aspx' },
+      { style: 'Натурал', url: 'https://www.wildberries.ru/catalog/815683815/detail.aspx' },
+      { style: 'Натурал', url: 'https://www.wildberries.ru/catalog/785991808/detail.aspx' },
+      { style: 'Натурал', url: 'https://www.wildberries.ru/catalog/418144570/detail.aspx' },
+      { style: 'Гамин', url: 'https://www.wildberries.ru/catalog/370351534/detail.aspx' },
+      { style: 'Гамин', url: 'https://www.wildberries.ru/catalog/243417435/detail.aspx' },
+    ]),
+  },
+  {
+    tag: 'Пиджаки',
+    items: makeCatalogItems([
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/212619100/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/909642058/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/604111653/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/533387578/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/400574645/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/876952692/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/417805840/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/804464953/detail.aspx' },
+      { style: 'Драматик', url: 'https://www.wildberries.ru/catalog/807638331/detail.aspx' },
+      { style: 'Драматик', url: 'https://www.wildberries.ru/catalog/321583003/detail.aspx' },
+      { style: 'Романтик', url: 'https://www.wildberries.ru/catalog/835797435/detail.aspx' },
+      { style: 'Романтик', url: 'https://www.wildberries.ru/catalog/786730191/detail.aspx' },
+      { style: 'Натурал', url: 'https://www.wildberries.ru/catalog/952772355/detail.aspx' },
+    ]),
+  },
+  {
+    tag: 'Юбки',
+    items: makeCatalogItems([
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/195991601/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/470352873/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/271218365/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/549145122/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/148327476/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/518544738/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/431835663/detail.aspx' },
+      { style: 'Романтик', url: 'https://www.wildberries.ru/catalog/789013160/detail.aspx' },
+      { style: 'Романтик', url: 'https://www.wildberries.ru/catalog/935676062/detail.aspx' },
+      { style: 'Романтик', url: 'https://www.wildberries.ru/catalog/233667984/detail.aspx' },
+      { style: 'Романтик', url: 'https://www.wildberries.ru/catalog/214018113/detail.aspx' },
+      { style: 'Драматик', url: 'https://www.wildberries.ru/catalog/933681175/detail.aspx' },
+      { style: 'Драматик', url: 'https://www.wildberries.ru/catalog/157124065/detail.aspx' },
+      { style: 'Драматик', url: 'https://www.wildberries.ru/catalog/225022029/detail.aspx' },
+      { style: 'Драматик', url: 'https://www.wildberries.ru/catalog/311929702/detail.aspx' },
+      { style: 'Драматик', url: 'https://www.wildberries.ru/catalog/555346012/detail.aspx' },
+      { style: 'Драматик', url: 'https://www.wildberries.ru/catalog/720796746/detail.aspx' },
+      { style: 'Натурал', url: 'https://www.wildberries.ru/catalog/926407065/detail.aspx' },
+      { style: 'Натурал', url: 'https://www.wildberries.ru/catalog/876424081/detail.aspx' },
+    ]),
+  },
+  {
+    tag: 'Спорт / костюмы',
+    items: makeCatalogItems([
+      { style: 'Натурал', url: 'https://www.wildberries.ru/catalog/895202158/detail.aspx' },
+      { style: 'Натурал', url: 'https://www.wildberries.ru/catalog/832034623/detail.aspx' },
+      { style: 'Натурал', url: 'https://www.wildberries.ru/catalog/907657620/detail.aspx' },
+      { style: 'Натурал', url: 'https://www.wildberries.ru/catalog/685399425/detail.aspx' },
+      { style: 'Натурал', url: 'https://www.wildberries.ru/catalog/673434956/detail.aspx' },
+      { style: 'Натурал', url: 'https://www.wildberries.ru/catalog/392419500/detail.aspx' },
+      { style: 'Натурал', url: 'https://www.wildberries.ru/catalog/234015469/detail.aspx' },
+      { style: 'Натурал', url: 'https://www.wildberries.ru/catalog/372682567/detail.aspx' },
+      { style: 'Натурал', url: 'https://www.wildberries.ru/catalog/207471077/detail.aspx' },
+      { style: 'Гамин', url: 'https://www.wildberries.ru/catalog/318026833/detail.aspx' },
+      { style: 'Гамин', url: 'https://www.wildberries.ru/catalog/445549628/detail.aspx' },
+      { style: 'Гамин', url: 'https://www.wildberries.ru/catalog/907815351/detail.aspx' },
+      { style: 'Гамин', url: 'https://www.wildberries.ru/catalog/334882799/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/411163098/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/558333985/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/488726641/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/723054699/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/473846809/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/254633763/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/320249762/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/480630496/detail.aspx' },
+      { style: 'Классик', url: 'https://www.wildberries.ru/catalog/304929449/detail.aspx' },
+    ]),
   },
 ]
 

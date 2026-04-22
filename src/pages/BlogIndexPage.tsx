@@ -49,6 +49,8 @@ function relativeTime(iso: string): string {
 export function BlogIndexPage() {
   const posts = useBlogFeedStore((s) => s.posts)
   const setPosts = useBlogFeedStore((s) => s.setPosts)
+  const myNickname = useBlogFeedStore((s) => s.myNickname)
+  const setMyNickname = useBlogFeedStore((s) => s.setMyNickname)
   const recalculateBlogMetrics = useAppStateStore((s) => s.recalculateBlogMetrics)
   const [feedTab, setFeedTab] = useState<FeedTab>('all')
   const [sortMode, setSortMode] = useState<SortMode>('new')
@@ -67,6 +69,16 @@ export function BlogIndexPage() {
 
   const profile = useMemo(() => getSocialUserById(activeProfileId), [activeProfileId])
   const activeProfile = profile ?? SOCIAL_USERS[0]
+  const normalizedMyNickname = myNickname.trim() || 'Вы'
+
+  const getDisplayName = (userId: string) => {
+    if (userId === ME_USER_ID) return normalizedMyNickname
+    return getSocialUserById(userId)?.name ?? 'Автор'
+  }
+
+  const getDisplayAvatar = (userId: string) => {
+    return getSocialUserById(userId)?.avatar ?? '/gallery/IMG_4032.JPG'
+  }
 
   const filteredPosts = useMemo(() => {
     let source = [...posts]
@@ -275,6 +287,12 @@ export function BlogIndexPage() {
             Один пост, несколько фото, теги и предпросмотр перед публикацией.
           </p>
           <div className="mt-4 space-y-3">
+            <input
+              value={myNickname}
+              onChange={(e) => setMyNickname(e.target.value)}
+              placeholder="Ваш ник в блоге"
+              className="w-full rounded-2xl border border-taupe/15 bg-white/75 px-4 py-3 text-sm text-ink placeholder:text-taupe-muted outline-none transition focus:border-raspberry/35 focus:bg-white"
+            />
             <textarea
               value={draft.text}
               onChange={(e) => setDraft((d) => ({ ...d, text: e.target.value }))}
@@ -312,6 +330,7 @@ export function BlogIndexPage() {
             <div className="mt-4 rounded-2xl border border-taupe/12 bg-white/50 p-4 shadow-inner">
               <p className="text-[10px] uppercase tracking-[0.25em] text-taupe-muted">Превью</p>
               <p className="mt-2 text-sm text-taupe">{draft.text || 'Текст поста...'}</p>
+              <p className="mt-2 text-xs text-taupe-muted">@{normalizedMyNickname.replace(/\s+/g, '_').toLowerCase()}</p>
               {!!draftTagList.length && (
                 <div className="mt-3 flex flex-wrap gap-2">
                   {draftTagList.map((tag) => (
@@ -330,7 +349,8 @@ export function BlogIndexPage() {
 
         <div className="space-y-4 md:space-y-5 xl:order-2">
           {filteredPosts.map((post, idx) => {
-            const author = getSocialUserById(post.authorId)
+            const authorName = getDisplayName(post.authorId)
+            const authorAvatar = getDisplayAvatar(post.authorId)
             const commentsVisible = !!openComments[post.id]
             const rootComments = post.comments.filter((c) => !c.parentId)
             return (
@@ -348,12 +368,12 @@ export function BlogIndexPage() {
                       className="flex items-center gap-3 text-left"
                     >
                       <img
-                        src={author?.avatar}
-                        alt={author?.name ?? 'author'}
+                        src={authorAvatar}
+                        alt={authorName}
                         className="size-11 rounded-2xl border border-white/35 object-cover"
                       />
                       <div>
-                        <p className="text-sm font-semibold text-taupe">{author?.name ?? 'Автор'}</p>
+                        <p className="text-sm font-semibold text-taupe">{authorName}</p>
                         <p className="text-xs text-taupe-muted">{relativeTime(post.createdAt)}</p>
                       </div>
                     </button>
@@ -439,19 +459,20 @@ export function BlogIndexPage() {
                         <div className="space-y-3">
                           {rootComments.length ? (
                             rootComments.map((comment) => {
-                              const commentAuthor = getSocialUserById(comment.authorId)
+                              const commentAuthorName = getDisplayName(comment.authorId)
+                              const commentAuthorAvatar = getDisplayAvatar(comment.authorId)
                               const children = post.comments.filter((c) => c.parentId === comment.id)
                               return (
                                 <div key={comment.id} className="rounded-xl border border-taupe/10 bg-white/60 p-3">
                                   <div className="flex items-start gap-2">
                                     <img
-                                      src={commentAuthor?.avatar}
-                                      alt={commentAuthor?.name ?? 'avatar'}
+                                      src={commentAuthorAvatar}
+                                      alt={commentAuthorName}
                                       className="mt-0.5 size-7 rounded-xl border border-white/30 object-cover"
                                     />
                                     <div className="flex-1">
                                       <p className="text-xs text-taupe-muted">
-                                        <span className="font-semibold text-taupe">{commentAuthor?.name}</span> ·{' '}
+                                        <span className="font-semibold text-taupe">{commentAuthorName}</span> ·{' '}
                                         {relativeTime(comment.createdAt)}
                                       </p>
                                       <p className="mt-1 text-sm text-taupe">{comment.text}</p>
@@ -486,11 +507,11 @@ export function BlogIndexPage() {
                                   {!!children.length && (
                                     <div className="mt-2 ml-7 space-y-2 border-l border-white/20 pl-3">
                                       {children.map((child) => {
-                                        const replyAuthor = getSocialUserById(child.authorId)
+                                        const replyAuthorName = getDisplayName(child.authorId)
                                         return (
                                           <div key={child.id} className="rounded-lg border border-taupe/8 bg-white/70 p-2">
                                             <p className="text-xs text-taupe-muted">
-                                              <span className="font-semibold text-taupe">{replyAuthor?.name}</span> ·{' '}
+                                              <span className="font-semibold text-taupe">{replyAuthorName}</span> ·{' '}
                                               {relativeTime(child.createdAt)}
                                             </p>
                                             <p className="mt-1 text-sm text-taupe">{child.text}</p>
@@ -538,8 +559,15 @@ export function BlogIndexPage() {
                 className="size-16 rounded-full border border-white/35 object-cover shadow-[0_8px_20px_rgba(120,67,91,0.25)]"
               />
               <div>
-                <p className="font-display text-2xl text-taupe">{activeProfile.name}</p>
-                <p className="text-xs text-taupe-muted">@{activeProfile.id}</p>
+                <p className="font-display text-2xl text-taupe">
+                  {activeProfile.id === ME_USER_ID ? normalizedMyNickname : activeProfile.name}
+                </p>
+                <p className="text-xs text-taupe-muted">
+                  @
+                  {activeProfile.id === ME_USER_ID
+                    ? normalizedMyNickname.replace(/\s+/g, '_').toLowerCase()
+                    : activeProfile.id}
+                </p>
                 <p className="mt-1 text-xs text-taupe-muted">
                   {activeProfile.followers} подписчиков · {activeProfile.following} подписок
                 </p>
@@ -581,7 +609,7 @@ export function BlogIndexPage() {
                 >
                   <button type="button" onClick={() => setActiveProfileId(user.id)} className="flex items-center gap-2">
                     <img src={user.avatar} alt={user.name} className="size-8 rounded-xl border border-white/30 object-cover" />
-                    <span className="text-sm text-taupe">{user.name}</span>
+                    <span className="text-sm text-taupe">{user.id === ME_USER_ID ? normalizedMyNickname : user.name}</span>
                   </button>
                   {user.id !== ME_USER_ID ? (
                     <button

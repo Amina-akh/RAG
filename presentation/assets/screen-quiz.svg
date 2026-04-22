@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 640" width="320" height="640">
+  <defs>
+    <linearGradient id="qb" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#fdf8fa"/>
+      <stop offset="100%" style="stop-color:#efe6ea"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="640" rx="36" fill="#1a1216"/>
+  <rect x="12" y="12" width="296" height="616" rx="28" fill="url(#qb)"/>
+  <rect x="120" y="24" width="80" height="5" rx="2.5" fill="#46333d" opacity="0.2"/>
+  <rect x="40" y="56" width="200" height="4" rx="2" fill="#b76b84" opacity="0.35"/>
+  <rect x="40" y="56" width="120" height="4" rx="2" fill="#b76b84"/>
+  <text x="40" y="110" font-family="system-ui,sans-serif" font-size="11" fill="#826572" letter-spacing="0.15em">ШАГ 4 ИЗ 12</text>
+  <text x="40" y="150" font-family="Georgia,serif" font-size="18" fill="#46333d" font-weight="600">Присутствие в образе</text>
+  <text x="40" y="178" font-family="system-ui,sans-serif" font-size="11" fill="#4a3540">Когда вы «в себе», что ближе?</text>
+  <rect x="40" y="210" width="240" height="48" rx="12" fill="#fff" opacity="0.85" stroke="#b76b84" stroke-width="2"/>
+  <text x="56" y="240" font-family="system-ui,sans-serif" font-size="12" fill="#46333d">Сигнал</text>
+  <rect x="40" y="268" width="240" height="48" rx="12" fill="#fff" opacity="0.55"/>
+  <text x="56" y="298" font-family="system-ui,sans-serif" font-size="12" fill="#46333d">Тайна</text>
+  <rect x="40" y="326" width="240" height="48" rx="12" fill="#fff" opacity="0.55"/>
+  <text x="56" y="356" font-family="system-ui,sans-serif" font-size="12" fill="#46333d">Тепло</text>
+  <rect x="40" y="520" width="240" height="48" rx="24" fill="#46333d"/>
+  <text x="160" y="550" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" fill="#fdf8fa">Далее</text>
+</svg>

@@ -19,7 +19,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="relative min-h-svh overflow-x-hidden text-taupe">
       <DreamyBackdrop />
-      <header className="fixed inset-x-0 top-0 z-50 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:px-4 md:pt-4">
+      <header className="safe-pad-x fixed inset-x-0 top-0 z-50 pt-[max(0.75rem,env(safe-area-inset-top))] md:px-4 md:pt-4">
         <div className="glass-ios mx-auto flex w-full max-w-[430px] items-center justify-between rounded-[1.55rem] px-4 py-2.5 text-[#4a3742] md:max-w-6xl md:rounded-[1.7rem] md:px-6 md:py-3.5">
           <Link to="/" className="group flex flex-col gap-0.5">
             <span className="font-display text-lg font-semibold tracking-tight text-[#4f3846] md:text-xl">
@@ -59,10 +59,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
-      <main className="relative z-0 mx-auto w-full max-w-[430px] px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-[6.2rem] text-taupe md:max-w-[1180px] md:px-6 md:pb-28 md:pt-24">
+      <main className="safe-pad-x relative z-0 mx-auto w-full max-w-[430px] pb-[calc(7rem+env(safe-area-inset-bottom))] pt-[6.2rem] text-taupe md:max-w-[1180px] md:px-6 md:pb-28 md:pt-24">
         <div className="md:glass-ios md:rounded-[2rem] md:px-6 md:py-7 lg:px-8 lg:py-8">{children}</div>
       </main>
-      <nav className="fixed inset-x-0 bottom-0 z-50 px-3 pb-[max(0.7rem,env(safe-area-inset-bottom))] md:hidden">
+      <nav className="safe-pad-x fixed inset-x-0 bottom-0 z-50 pb-[max(0.7rem,env(safe-area-inset-bottom))] md:hidden">
         <div className="glass-ios mx-auto flex max-w-[430px] items-center justify-between rounded-[1.25rem] px-2 py-1.5">
           {links.map((l) => (
             <Link
