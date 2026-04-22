@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
 import { DataFlow } from '@/components/ui/DataFlow'
@@ -32,19 +32,38 @@ export function QuizPage() {
   const savedMatrix = useQuizStore((s) => s.result)
   const [finishing, setFinishing] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
+  const [isGenerating, setIsGenerating] = useState(false)
+  const [generationProgress, setGenerationProgress] = useState(0)
 
   const current = QUIZ_STEPS[step]
-  const progress = ((step + 1) / TOTAL_STEPS) * 100
   const plan = useEffectivePlan(profile?.plan)
   const isPaidPlan = plan !== 'starter' && plan !== 'free'
 
   const selected = answers[current.key as keyof QuizAnswers]
   const hasCurrentStepAnswer = selected != null
   const incompleteStepKeys = getIncompleteQuizStepKeys(answers)
+  const completedSteps = TOTAL_STEPS - incompleteStepKeys.length
+  const progress = Math.round((completedSteps / TOTAL_STEPS) * 100)
   const freeIntakeReady = isFreeIntakeComplete(freeIntake)
   const isLastStep = step >= TOTAL_STEPS - 1
   const canCompleteQuiz = incompleteStepKeys.length === 0 && freeIntakeReady
-  const canProceed = isLastStep ? canCompleteQuiz : hasCurrentStepAnswer
+  const canProceed = isLastStep ? true : hasCurrentStepAnswer
+  const stepTitleByKey = new Map(QUIZ_STEPS.map((s) => [s.key, s.title]))
+  const missingStepTitles = incompleteStepKeys.map((key) => stepTitleByKey.get(key) ?? key)
+  const readinessPct = Math.round(((completedSteps + (freeIntakeReady ? 1 : 0)) / (TOTAL_STEPS + 1)) * 100)
+
+  useEffect(() => {
+    if (!isGenerating) return
+    setGenerationProgress(8)
+    const timer = window.setInterval(() => {
+      setGenerationProgress((prev) => {
+        if (prev >= 95) return prev
+        const next = prev + Math.max(3, Math.round((100 - prev) * 0.12))
+        return Math.min(next, 95)
+      })
+    }, 180)
+    return () => window.clearInterval(timer)
+  }, [isGenerating])
 
   const onPick = (value: string) => {
     setAnswer(current.key as keyof QuizAnswers, value as never)
@@ -52,14 +71,35 @@ export function QuizPage() {
 
   const onNext = () => {
     setSubmitError(null)
+    console.log('[QuizPage] onNext', {
+      step,
+      isLastStep,
+      selected,
+      incompleteStepKeys,
+      freeIntakeReady,
+      canCompleteQuiz,
+      paidPhotoCount: paidPhotoNames.length,
+      isPaidPlan,
+    })
 
     if (isLastStep) {
       if (!canCompleteQuiz) {
+        const missingSteps = incompleteStepKeys.map((key) => stepTitleByKey.get(key) ?? key).join(', ')
         if (!freeIntakeReady) {
-          setSubmitError('Заполните обязательный блок анкеты (возраст, рост, вес, род деятельности и параметры внешности).')
+          setSubmitError(
+            'Заполните обязательный блок анкеты (возраст, рост, вес, род деятельности и параметры внешности).',
+          )
+          console.log('[QuizPage] blocked by validation', {
+            reason: 'freeIntake',
+            incompleteStepKeys,
+          })
           return
         }
-        setSubmitError('Выберите ответы на все пункты анкеты, затем завершите её.')
+        setSubmitError(`Заполните все обязательные поля: ${missingSteps}`)
+        console.log('[QuizPage] blocked by validation', {
+          reason: 'quizSteps',
+          incompleteStepKeys,
+        })
         return
       }
       if (isPaidPlan && paidPhotoNames.length < 6) {
@@ -69,15 +109,53 @@ export function QuizPage() {
       setFinishing(true)
       try {
         const matrix = finish()
-        if (!matrix) return
+        console.log('[QuizPage] finish returned', { hasMatrix: Boolean(matrix), matrix })
+        if (!matrix) {
+          setSubmitError('Не удалось завершить анкету. Попробуйте ещё раз.')
+          return
+        }
         useAppStateStore.getState().recalculateBlogMetrics()
-        navigate('/results', { replace: true })
+        setIsGenerating(true)
+        window.setTimeout(() => {
+          setGenerationProgress(100)
+          navigate('/results', { replace: true })
+        }, 2400)
       } finally {
         setFinishing(false)
       }
       return
     }
+    console.log('[QuizPage] go next step')
     next()
+  }
+
+  if (isGenerating) {
+    return (
+      <div className="mx-auto max-w-2xl">
+        <GlassPanel variant="functional" className="relative overflow-hidden py-10">
+          <DataFlow className="opacity-40" />
+          <motion.div
+            initial={{ opacity: 0, scale: 0.98 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.4, ease: 'easeOut' }}
+            className="relative"
+          >
+            <p className="text-xs uppercase tracking-[0.26em] text-[#7a5a69]">Генерация матрицы</p>
+            <h1 className="mt-3 font-display text-3xl text-[#2f2530]">Анализируем ваши ответы...</h1>
+            <p className="mt-2 text-sm text-[#4b3d47]">Собираем персональную матрицу стиля</p>
+            <div className="mt-8 h-2 overflow-hidden rounded-full bg-white/45">
+              <motion.div
+                className="h-full rounded-full bg-gradient-to-r from-[#c496ae] via-[#ad6f8b] to-[#8f5a73]"
+                initial={false}
+                animate={{ width: `${generationProgress}%` }}
+                transition={{ duration: 0.2, ease: 'easeOut' }}
+              />
+            </div>
+            <p className="mt-3 text-xs text-[#6a5661]">{generationProgress}%</p>
+          </motion.div>
+        </GlassPanel>
+      </div>
+    )
   }
 
   return (
@@ -290,9 +368,19 @@ export function QuizPage() {
                 Назад
               </Button>
               <Button type="button" variant="dark" onClick={onNext} loading={finishing} disabled={!canProceed}>
-                {step >= TOTAL_STEPS - 1 ? 'Завершить анкету' : 'Далее'}
+                {step >= TOTAL_STEPS - 1 ? 'Получить мою матрицу' : 'Далее'}
               </Button>
             </div>
+            {!canCompleteQuiz ? (
+              <div className="mt-2 text-xs text-[#6f5a66]">
+                Осталось заполнить: {missingStepTitles.length}
+                {missingStepTitles.length > 0 ? ` (${missingStepTitles.join(', ')})` : ''}
+                {!freeIntakeReady ? ' + обязательный блок анкеты' : ''}
+              </div>
+            ) : null}
+            {isLastStep ? (
+              <p className="mt-2 text-xs text-[#6f5a66]">Ваш тип уже определён на {readinessPct}%</p>
+            ) : null}
             {savedMatrix ? (
               <div className="mt-4">
                 <Button type="button" variant="outline" onClick={() => navigate('/results')}>
@@ -300,9 +388,7 @@ export function QuizPage() {
                 </Button>
               </div>
             ) : null}
-            {submitError && !submitError.includes('Заполните блок вопросов') ? (
-              <p className="mt-4 text-sm text-red-700/90">{submitError}</p>
-            ) : null}
+            {submitError ? <div className="mt-2 text-sm text-red-600">{submitError}</div> : null}
           </GlassPanel>
         </motion.div>
       </AnimatePresence>

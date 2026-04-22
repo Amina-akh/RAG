@@ -103,29 +103,47 @@ export const useQuizStore = create<QuizState>()(
       hasHydrated: false,
       cloudSaveSignature: null,
       setAnswer: (key, value) =>
-        set((s) => ({
-          answers: { ...s.answers, [key]: value },
-        })),
+        set((s) => {
+          const nextAnswers = { ...s.answers, [key]: value }
+          const complete = isQuizComplete(nextAnswers)
+          console.log('[quizStore] setAnswer', { key, value, nextAnswers, isComplete: complete })
+          return {
+            answers: nextAnswers,
+          }
+        }),
       setFreeIntakeField: (key, value) =>
         set((s) => ({
           freeIntake: { ...s.freeIntake, [key]: value },
         })),
       setPaidPhotoNames: (names) => set({ paidPhotoNames: names }),
       next: () =>
-        set((s) => ({
-          step: Math.min(s.step + 1, QUIZ_STEP_COUNT - 1),
-        })),
+        set((s) => {
+          const nextStep = Math.min(s.step + 1, QUIZ_STEP_COUNT - 1)
+          console.log('[quizStore] next', { from: s.step, to: nextStep })
+          return {
+            step: nextStep,
+          }
+        }),
       back: () =>
-        set((s) => ({
-          step: Math.max(s.step - 1, 0),
-        })),
+        set((s) => {
+          const nextStep = Math.max(s.step - 1, 0)
+          console.log('[quizStore] back', { from: s.step, to: nextStep })
+          return {
+            step: nextStep,
+          }
+        }),
       finish: () => {
         const { answers } = get()
-        if (!isQuizComplete(answers)) {
+        const complete = isQuizComplete(answers)
+        console.log('[quizStore] finish:start', { answers, isComplete: complete })
+        if (!complete) {
+          console.log('[quizStore] finish:abort_incomplete')
           return null
         }
         const matrix = buildStyleMatrix(answers)
+        console.log('[quizStore] finish:matrix_built', { matrix })
         set({ result: matrix })
+        console.log('[quizStore] finish:result_saved')
         return matrix
       },
       resetQuiz: () =>

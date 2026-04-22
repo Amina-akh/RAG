@@ -100,6 +100,8 @@ export function ResultsPage() {
 
   const typage = normalizedResult ? KIBBE_TYPIQUE_DETAIL[normalizedResult.styleType] : null
   const expandedTypage = isExpandedTypagePlan(plan)
+  const waitingCloud = Boolean(user && isSupabaseConfigured && !result && !restoreDone)
+  const firstName = profile?.full_name?.trim()?.split(/\s+/)[0]
 
   const syncSource = lastUpdatedAt ?? normalizedResult?.lastSyncedAt
   const syncLabel = syncSource
@@ -111,22 +113,33 @@ export function ResultsPage() {
       })
     : 'ещё не синхронизировали'
 
-  const restoreLatestMatrix = useCallback(async () => {
+  const loadMatrixIfExists = useCallback(async () => {
     if (!user || !isSupabaseConfigured) return false
     setRestoreLoading(true)
     try {
       const rows = await withTimeout(listAnalyses(user.id), 2500)
       const latest = rows[0]
+      console.log('[ResultsPage] loadMatrixIfExists', {
+        userId: user.id,
+        rows: rows.length,
+        hasLatest: Boolean(latest),
+      })
       if (!latest) return false
       mergeSession({ result: latest.result, answers: latest.quiz_snapshot })
       useAppStateStore.getState().hydrateFromStyleMatrix(latest.result)
+      console.log('[ResultsPage] matrix restored from cloud', { latestId: latest.id, result: latest.result })
       return true
     } catch {
+      console.log('[ResultsPage] loadMatrixIfExists failed')
       return false
     } finally {
       setRestoreLoading(false)
     }
   }, [user, mergeSession])
+
+  useEffect(() => {
+    void loadMatrixIfExists()
+  }, [loadMatrixIfExists])
 
   useEffect(() => {
     let alive = true
@@ -137,7 +150,7 @@ export function ResultsPage() {
       }
       if (alive) setRestoreDone(false)
       try {
-        await restoreLatestMatrix()
+        await loadMatrixIfExists()
         if (!alive) return
       } catch {
         // fail-open: if cloud is slow/unavailable, continue with local matrix
@@ -148,7 +161,17 @@ export function ResultsPage() {
     return () => {
       alive = false
     }
-  }, [user, result, restoreLatestMatrix])
+  }, [user, result, loadMatrixIfExists])
+
+  useEffect(() => {
+    console.log('[ResultsPage] matrix in state', {
+      hasResult: Boolean(result),
+      hasNormalizedResult: Boolean(normalizedResult),
+      answersComplete: isQuizComplete(answers),
+      waitingCloud,
+      restoreDone,
+    })
+  }, [result, normalizedResult, answers, waitingCloud, restoreDone])
 
   useEffect(() => {
     if (!restoreDone || bootRef.current) return
@@ -189,8 +212,6 @@ export function ResultsPage() {
     }
     void run()
   }, [user, normalizedResult, answers, cloudSaveSignature, noteCloudSaved])
-
-  const waitingCloud = Boolean(user && isSupabaseConfigured && !result && !restoreDone)
 
   if (!user && !normalizedResult) {
     return (
@@ -234,7 +255,7 @@ export function ResultsPage() {
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
             {user ? (
-              <Button variant="outline" type="button" onClick={() => void restoreLatestMatrix()} loading={restoreLoading}>
+              <Button variant="outline" type="button" onClick={() => void loadMatrixIfExists()} loading={restoreLoading}>
                 Открыть мою матрицу
               </Button>
             ) : null}
@@ -252,11 +273,18 @@ export function ResultsPage() {
 
   return (
     <div className="space-y-10">
-      <section className="space-y-6 rounded-3xl border border-white/35 bg-white/20 p-5 md:p-8">
+      <section className="mb-10 space-y-6 rounded-3xl border border-white/35 bg-white/20 p-5 md:p-8">
         <div>
           <p className="text-xs uppercase tracking-[0.28em] text-[#7d606d]">Раздел 1</p>
           <h2 className="mt-1 font-display text-3xl text-[#2f2530]">Матрица стиля</h2>
+          <p className="mt-2 text-sm text-[#5f4d58]">
+            {firstName
+              ? `${firstName}, это ваш персональный стиль-профиль.`
+              : 'Это ваш персональный стиль-профиль.'}
+          </p>
+          <p className="mt-1 text-sm text-[#5f4d58]">Матрица собрана на основе ваших параметров и предпочтений.</p>
           <p className="mt-1 text-sm text-[#4d404a]">Этот раздел показывает только ваш персональный профиль и рекомендации.</p>
+          <p className="mt-1 text-xs text-[#7e6976]">Вы можете вернуться и изменить анкету в любой момент.</p>
         </div>
       <div className="grid gap-8 lg:grid-cols-[1fr_280px] lg:items-start">
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
@@ -449,10 +477,11 @@ export function ResultsPage() {
 
       </section>
 
-      <section className="space-y-4 rounded-3xl border border-white/35 bg-white/14 p-5 md:p-8">
+      <section className="mt-12 space-y-4 rounded-3xl border border-white/35 bg-white/14 p-5 opacity-90 md:p-8">
         <div>
           <p className="text-xs uppercase tracking-[0.28em] text-[#7d606d]">Раздел 2</p>
-          <h2 className="mt-1 font-display text-3xl text-[#2f2530]">Готовые образы и ссылки</h2>
+          <h2 className="mt-1 text-xl font-semibold text-[#2f2530]">Готовые образы под Ваш тип</h2>
+          <p className="mt-1 font-display text-2xl text-[#2f2530]">Готовые образы и ссылки</p>
           <p className="mt-1 text-sm text-[#4d404a]">
             Этот блок отдельный от матрицы: он подбирает ссылки на основе вашего профиля. Бесплатно доступен 1 образ, остальные открываются после оплаты тарифа.
           </p>
